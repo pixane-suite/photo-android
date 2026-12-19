@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -58,11 +59,11 @@ fun BancEssai(e: Etat, toile: Toile?) {
         Arrangement.spacedBy(8.dp),
     ) {
         Text("BANC D'ESSAI (provisoire)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Pastille("Lancer les mesures", true, !enCours && toile != null) {
+        for ((nom, tout) in listOf("Lancer les mesures" to true, "Dessin seulement" to false)) Pastille(nom, tout, !enCours && toile != null) {
             fil.launch {
                 enCours = true
                 resultat = ""
-                try { Banc(c, e, toile!!, { etape = it }) { resultat = it }.jouer() }
+                try { Banc(c, e, toile!!, { etape = it }) { resultat = it }.jouer(tout) }
                 catch (x: Exception) { resultat += "\nARRÊT : ${x.message}"; Log.e("PixaneBanc", "arrêt", x) }
                 etape = ""
                 enCours = false
@@ -123,7 +124,24 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
     private fun choisis() = e.choix!!.octets().let { v -> v.count { it.toInt() != 0 } * 100f / v.size }
     private fun copie() = e.image().copy(e.photo!!.config!!, false)
 
-    suspend fun jouer() {
+    /** Plusieurs doigts ; chaque image : la place de chaque doigt à l'écran. */
+    private suspend fun doigts(images: List<List<Pair<Float, Float>>>, pause: Long) {
+        val d = SystemClock.uptimeMillis()
+        val n = images[0].size
+        fun envoyer(action: Int, places: List<Pair<Float, Float>>) {
+            val p = Array(places.size) { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+            val q = Array(places.size) { MotionEvent.PointerCoords().apply { x = places[it].first; y = places[it].second; pressure = 0.5f; size = 0.1f } }
+            val m = MotionEvent.obtain(d, SystemClock.uptimeMillis(), action, places.size, p, q, 0, 0, 1f, 1f, 0, 0, 0x1002, 0)
+            t.dispatchTouchEvent(m); m.recycle()
+        }
+        for (k in 1..n) envoyer(if (k == 1) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_POINTER_DOWN or (k - 1 shl 8), images[0].take(k))
+        for (i in images) { envoyer(MotionEvent.ACTION_MOVE, i); delay(pause) }
+        for (k in n downTo 1) envoyer(if (k == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP or (k - 1 shl 8), images.last().take(k))
+    }
+
+    private fun angle(): Float { val a = t.versEcran(0f, 0f); val b = t.versEcran(1f, 0f); return (atan2(b[1] - a[1], b[0] - a[0]) * 180 / PI).toFloat() }
+
+    suspend fun jouer(tout: Boolean) {
         check(!e.modifie) { "photo modifiée pas enregistrée" }
         val doigt = MotionEvent.TOOL_TYPE_FINGER
         val stylet = MotionEvent.TOOL_TYPE_STYLUS
@@ -135,6 +153,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         val fichier = File(c.cacheDir, "banc.jpg")
         c.assets.open("banc.jpg").use { i -> fichier.outputStream().use { i.copyTo(it) } }
         mesurer("Ouvrir") { e.ouvrir(Uri.fromFile(fichier)) }
+        if (tout) {
         mesurer("Onglet IA, regarder") { e.onglet = Onglet.IA }
         e.retirer = false
         val depart = copie()
@@ -188,6 +207,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         e.retablir()
         e.outil = Outil.TOUCHER
 
+        }
         e.onglet = Onglet.DESSIN
         val sansDessin = copie()
         for (b in pixane.coeur.Brosse.entries) {
@@ -226,15 +246,33 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("clic droit gomme", !copie().sameAs(gomme))
         e.annuler()
         verifier("gomme annulée", copie().sameAs(gomme))
+        delay(700) // le stylet vient de servir : la paume ne doit rien annuler
+        val w = t.width / 2f; val h = t.height / 2f
+        mesurer("Toucher à 2 doigts") { doigts(listOf(listOf(w to h, w + 150 to h)), 60) }
+        verifier("2 doigts annulent", !copie().sameAs(gomme))
+        mesurer("Toucher à 3 doigts") { doigts(listOf(listOf(w to h, w + 150 to h, w + 300 to h)), 60) }
+        verifier("3 doigts rétablissent", copie().sameAs(gomme))
+        mesurer("Tourner la page") { doigts((0..30).map { val a = it / 30f * PI.toFloat() / 6; listOf(w - 300 * cos(a) to h - 300 * sin(a), w + 300 * cos(a) to h + 300 * sin(a)) }, 16) }
+        verifier("page tournée (%.0f°)".format(angle()), angle() in 15f..32f && copie().sameAs(gomme))
+        e.crayons.brosse = pixane.coeur.Brosse.STYLO
+        mesurer("Dessiner page tournée") { trait(listOf(0.5f to 0.5f, 0.6f to 0.5f, 0.7f to 0.5f), stylet, 300) }
+        val l0 = e.photo!!.width; val h0 = e.photo!!.height
+        verifier("trait au bon endroit", e.dessin.lire((0.6f * l0).toInt(), h0 / 2 - 2, 1, 5).any { it ushr 24 > 100 })
+        e.annuler()
+        e.ajuster++
+        delay(200)
+        verifier("page redressée", angle() == 0f)
         e.effacerDessin()
         verifier("dessin effacé", !copie().sameAs(gomme))
         e.annuler()
         verifier("dessin retrouvé", copie().sameAs(gomme))
+        if (tout) {
         e.onglet = Onglet.IA
 
         val l = e.photo!!.width
         mesurer("Upscale x2") { e.agrandir(2) }
         verifier("${e.photo!!.width} × ${e.photo!!.height}", e.photo!!.width == 2 * l)
+        }
         mesurer("Enregistrer") { e.enregistrer(false) }
         if (Build.VERSION.SDK_INT >= 29) noter("chaleur : ${c.getSystemService(PowerManager::class.java).currentThermalStatus} (0 = normale, 6 = arrêt)")
         noter("--- détail\n" + e.mesures())

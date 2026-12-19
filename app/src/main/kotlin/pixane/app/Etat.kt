@@ -53,6 +53,8 @@ class Etat(private val c: Context) {
     var choix: Bitmap? = null; private set
     var dessin = Dessin(1, 1); private set // par-dessus la photo, sans jamais la changer
     var aDessin by mutableStateOf(false); private set
+    var plein by mutableStateOf(false) // plein écran
+    var volet by mutableStateOf<Volet?>(null) // ouvert à côté de la barre flottante
     var espace = false // barre d'espace tenue : la souris déplace
     var commande by mutableStateOf<Commande?>(null)
     var zoomer: ((Float) -> Unit)? = null // donné par la toile
@@ -69,6 +71,7 @@ class Etat(private val c: Context) {
         set(v) {
             if (v == ongletActuel) return
             poserTexte()
+            volet = null
             ongletActuel = v
             outilActuel = derniers[v]!!
             if (v == Onglet.IA && photo != null && !page && !ia.pret) lancer(R.string.regarde) { regarder(); null }

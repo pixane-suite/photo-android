@@ -147,6 +147,16 @@
     <string name="aucune">Rien de mesuré pour l\'instant.</string>
     <string name="jpeg">JPEG (fichier léger)</string>
     <string name="png">PNG (sans perte)</string>
+    <string name="plein">Plein écran</string>
+    <string name="plein_sortir">Quitter le plein écran</string>
+    <string name="deplacer_barre">Déplacer la barre</string>
+    <string name="crayons">Crayons</string>
+    <string name="taille_opacite">Taille et opacité</string>
+    <string name="main_dessine">Main qui dessine</string>
+    <string name="gaucher">Gauche</string>
+    <string name="droitier">Droite</string>
+    <string name="e_gestes">Gestes des doigts</string>
+    <string name="e_gestes_aide">Toucher à deux doigts : annuler. À trois doigts : rétablir.</string>
     <string name="zoom">Zoomer, dézoomer</string>
     <string name="entrees">Façons de travailler</string>
     <string name="e_doigt">Dessiner au doigt</string>
@@ -184,7 +194,7 @@
     <string name="crayons_titre">CRAYONS ET PINCEAUX</string>
     <string name="stable">Trait plus stable</string>
     <string name="tout_effacer">Effacer tout le dessin</string>
-    <string name="aide_dessin">Le dessin reste par-dessus la photo, qui ne change jamais. Stylet : appuyez, inclinez ; son bouton ou sa gomme efface. Deux doigts : déplacer et zoomer.</string>
+    <string name="aide_dessin">Le dessin reste par-dessus la photo, qui ne change jamais. Stylet : appuyez, inclinez ; son bouton ou sa gomme efface. Deux doigts : déplacer, zoomer, tourner la page ; un toucher bref annule.</string>
     <string name="aide_pipette">Touchez l\'image pour prendre sa couleur.</string>
     <string name="b_crayon">Crayon</string>
     <string name="b_stylo">Stylo</string>

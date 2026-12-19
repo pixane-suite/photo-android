@@ -78,6 +78,33 @@ fun PanneauDessin(e: Etat) {
     val k = LocalCouleurs.current
     if (d.pipette) Text(stringResource(R.string.aide_pipette), fontSize = 14.sp)
     Titre(stringResource(R.string.crayons_titre))
+    ListeCrayons(e)
+    TailleOpacite(d)
+    if (!d.gomme) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(d) }
+    Stabilite(d)
+    Pastille(stringResource(R.string.tout_effacer), false, e.occupe == null && e.aDessin) { e.effacerDessin() }
+    Text(stringResource(R.string.aide_dessin), fontSize = 13.sp, color = k.discret)
+}
+
+@Composable
+fun TailleOpacite(d: ReglagesDessin) {
+    val n = d.taille()
+    Text("${stringResource(R.string.taille)} : ${if (n < 10) "%.1f".format(n) else n.roundToInt()}", fontSize = 14.sp)
+    Curseur(sqrt(n), { d.mettreTaille(it * it) }, valueRange = 1f..20f) // au carré : précis pour les petites tailles
+    Text("${stringResource(R.string.opacite)} : ${(d.opacite() * 100).roundToInt()} %", fontSize = 14.sp)
+    Curseur(d.opacite(), { d.mettreOpacite(it) }, valueRange = 0.05f..1f)
+}
+
+@Composable
+fun Stabilite(d: ReglagesDessin) {
+    Text("${stringResource(R.string.stable)} : ${(d.stable * 100).roundToInt()} %", fontSize = 14.sp)
+    Curseur(d.stable, { d.stable = it }, valueRange = 0f..1f)
+}
+
+@Composable
+fun ListeCrayons(e: Etat) {
+    val d = e.crayons
+    val k = LocalCouleurs.current
     val points = with(LocalDensity.current) { 80.dp.roundToPx() to 32.dp.roundToPx() }
     val vues = remember { mutableStateMapOf<Brosse, ImageEcran>() }
     val encre = k.texte.toArgb() and 0xFFFFFF
@@ -98,18 +125,6 @@ fun PanneauDessin(e: Etat) {
         }
         repeat(3 - rang.size) { Spacer(Modifier.weight(1f)) }
     }
-    val n = d.taille()
-    Text("${stringResource(R.string.taille)} : ${if (n < 10) "%.1f".format(n) else n.roundToInt()}", fontSize = 14.sp)
-    Curseur(sqrt(n), { d.mettreTaille(it * it) }, valueRange = 1f..20f) // au carré : précis pour les petites tailles
-    Text("${stringResource(R.string.opacite)} : ${(d.opacite() * 100).roundToInt()} %", fontSize = 14.sp)
-    Curseur(d.opacite(), { d.mettreOpacite(it) }, valueRange = 0.05f..1f)
-
-    if (!d.gomme) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(d) }
-
-    Text("${stringResource(R.string.stable)} : ${(d.stable * 100).roundToInt()} %", fontSize = 14.sp)
-    Curseur(d.stable, { d.stable = it }, valueRange = 0f..1f)
-    Pastille(stringResource(R.string.tout_effacer), false, e.occupe == null && e.aDessin) { e.effacerDessin() }
-    Text(stringResource(R.string.aide_dessin), fontSize = 13.sp, color = k.discret)
 }
 
 @Composable
@@ -124,7 +139,7 @@ private fun Rond(v: Int, choisi: Boolean, f: () -> Unit) {
 }
 
 @Composable
-private fun ChoixCouleur(d: ReglagesDessin) {
+fun ChoixCouleur(d: ReglagesDessin) {
     for (ligne in PALETTE.chunked(6)) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { for (v in ligne) Rond(v, v == d.couleur) { d.couleur = v } }
     // teinte gardée à part : un gris n'en a pas, et elle ne doit pas sauter au rouge
     var hsv by remember { mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(d.couleur or OPAQUE, it) }) }

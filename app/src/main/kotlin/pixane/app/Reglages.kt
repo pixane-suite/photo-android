@@ -52,6 +52,7 @@ class Reglages(c: Context) {
     enum class Entree(val nom: Int, val aide: Int) {
         DOIGT(R.string.e_doigt, R.string.e_doigt_aide), SOURIS(R.string.e_souris, R.string.e_souris_aide),
         PAVE(R.string.e_pave, R.string.e_pave_aide), CLAVIER(R.string.e_clavier, R.string.e_clavier_aide),
+        GESTES(R.string.e_gestes, R.string.e_gestes_aide),
     }
 
     /** Couleurs au choix, pour le thème clair puis sombre : la surface des boutons, et le trait (icônes, petits textes) qui doit rester lisible. */
@@ -69,6 +70,11 @@ class Reglages(c: Context) {
     var autreIa: Boolean
         get() = p.getInt("autre_ia", 0) == 1
         set(v) = p.edit().putInt("autre_ia", if (v) 1 else 0).apply()
+
+    /** Main qui dessine : les outils se mettent du côté de l'autre. */
+    var gaucher: Boolean
+        get() = p.getBoolean("gaucher", false)
+        set(v) = p.edit().putBoolean("gaucher", v).apply()
 
     var teinte: Teinte
         get() = Teinte.entries.find { it.name == p.getString("teinte", null) } ?: Teinte.BORDEAUX
@@ -136,6 +142,11 @@ fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
                     Ligne(stringResource(nom), if (t == Reglages.Taille.ICONES) "${i + 1} / ${t.valeurs.size}" else "${r[t]} %", aller(i - 1), aller(i + 1))
                 }
                 Text(stringResource(R.string.aide_tailles), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Text(stringResource(R.string.main_dessine), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Pastille(stringResource(R.string.gaucher), r.gaucher) { r.gaucher = true; changer() }
+                    Pastille(stringResource(R.string.droitier), !r.gaucher) { r.gaucher = false; changer() }
+                }
                 Entrees(r)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

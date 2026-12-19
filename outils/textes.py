@@ -159,6 +159,16 @@ TEXTES = [  # nom, anglais, français
     ("aucune", "Nothing measured yet.", "Rien de mesuré pour l'instant."),
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
+    ("plein", "Full screen", "Plein écran"),
+    ("plein_sortir", "Leave full screen", "Quitter le plein écran"),
+    ("deplacer_barre", "Move the bar", "Déplacer la barre"),
+    ("crayons", "Pencils", "Crayons"),
+    ("taille_opacite", "Size and opacity", "Taille et opacité"),
+    ("main_dessine", "Drawing hand", "Main qui dessine"),
+    ("gaucher", "Left", "Gauche"),
+    ("droitier", "Right", "Droite"),
+    ("e_gestes", "Finger gestures", "Gestes des doigts"),
+    ("e_gestes_aide", "Two-finger tap: undo. Three-finger tap: redo.", "Toucher à deux doigts : annuler. À trois doigts : rétablir."),
     ("zoom", "Zoom in, zoom out", "Zoomer, dézoomer"),
     ("entrees", "Ways of working", "Façons de travailler"),
     ("e_doigt", "Drawing with a finger", "Dessiner au doigt"),
@@ -196,7 +206,7 @@ TEXTES = [  # nom, anglais, français
     ("crayons_titre", "PENCILS AND BRUSHES", "CRAYONS ET PINCEAUX"),
     ("stable", "Steadier line", "Trait plus stable"),
     ("tout_effacer", "Erase the whole drawing", "Effacer tout le dessin"),
-    ("aide_dessin", "The drawing stays above the photo, which never changes. Pen: press, tilt; its button or its eraser erases. Two fingers: move and zoom.", "Le dessin reste par-dessus la photo, qui ne change jamais. Stylet : appuyez, inclinez ; son bouton ou sa gomme efface. Deux doigts : déplacer et zoomer."),
+    ("aide_dessin", "The drawing stays above the photo, which never changes. Pen: press, tilt; its button or its eraser erases. Two fingers: move, zoom, turn the page; a short tap undoes.", "Le dessin reste par-dessus la photo, qui ne change jamais. Stylet : appuyez, inclinez ; son bouton ou sa gomme efface. Deux doigts : déplacer, zoomer, tourner la page ; un toucher bref annule."),
     ("aide_pipette", "Touch the image to pick its colour.", "Touchez l'image pour prendre sa couleur."),
     ("b_crayon", "Pencil", "Crayon"),
     ("b_stylo", "Pen", "Stylo"),
@@ -261,9 +271,12 @@ def icones():
     sortie.append('    val crayon = "M4 20l1.2-4.7L16 4.5a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.700 18.800z M14 6.500l3.500 3.500" to "M12.500 20.500h7.500"')
     sortie.append('    val gomme = "M7.500 19.500 3.600 15.600a1.500 1.500 0 0 1 0-2.100l9.300-9.300a1.500 1.500 0 0 1 2.100 0l4.900 4.900a1.500 1.500 0 0 1 0 2.100L11.600 19.500z M8.500 8.600l7 7" to "M14.500 20h5.500"')
     sortie.append('    val pipette = "M4 20l1-4 8-8 3 3-8 8z M11.500 6.500l6 6 M14.500 7l2.300-2.300a1.800 1.800 0 0 1 2.500 2.500L17 9.500" to "M13 20h7"')
+    sortie.append('    val plein = "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" to "M4.500 4.500 9 9M19.500 4.500 15 9M4.500 19.500 9 15M19.500 19.500 15 15"')
+    sortie.append('    val reduire = "M9.500 4.500v5h-5M14.500 4.500v5h5M9.500 19.500v-5h-5M14.500 19.500v-5h5" to ""')
+    sortie.append('    val reglage = "M4 7h9M17 7h3M4 17h3M11 17h9" to "M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z"')
     (APP / "kotlin/pixane/app/Traces.kt").write_text("\n".join(sortie + ["}"]) + "\n", encoding="utf-8", newline="\n")
 
 
 textes()
 icones()
-print(len(TEXTES), "textes,", len(ICONES) + 9, "icônes")
+print(len(TEXTES), "textes,", len(ICONES) + 12, "icônes")

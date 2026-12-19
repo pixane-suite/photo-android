@@ -19,15 +19,21 @@ import android.view.View
 import pixane.coeur.Point
 import pixane.coeur.Crayon
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.round
+import kotlin.math.sin
 
 /**
  * La photo, le choix et les gestes. Stylet : l'outil (la pression règle la largeur ; bouton ou gomme = retirer).
  * Souris : gauche = l'outil, droit = retirer, milieu ou espace = déplacer, molette = zoomer. Pavé tactile : deux doigts = déplacer,
  * pincer = zoomer. Chacun peut être éteint dans les Réglages.
+ * Dans Dessin, deux doigts tournent aussi la page ; toucher à deux doigts annule, à trois rétablit.
  * Doigts : deux pour déplacer et zoomer. Un seul : toucher un objet et placer le texte, toujours ; dessiner, peindre et entourer,
  * tant qu'aucun stylet n'a servi, ensuite il déplace (la paume ne peint donc jamais).
  */
@@ -39,6 +45,18 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private var dx = 0f
     private var dy = 0f
     private var mini = 1f
+    private var angle = 0f // page tournée, en degrés
+        set(v) { field = v; val r = v * PI.toFloat() / 180; ca = cos(r); sa = sin(r) }
+    private var ca = 1f
+    private var sa = 0f
+    private var angleVoulu = 0f // avant d'être attiré par l'horizontale et la verticale
+    private var direction = 0f // des deux doigts
+    private var tourne = 0f // depuis le début du geste
+    private var dernierStylet = 0L
+    private val touches = HashMap<Int, FloatArray>() // où chaque doigt s'est posé
+    private var toucheDebut = 0L
+    private var toucheNombre = 0
+    private var toucheBonne = false
     private var ajusteVu = -1
     private var lv = 0
     private var hv = 0
@@ -84,14 +102,19 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private var ecart = 0f
     private var nb = 0
 
-    private fun versPhoto(x: Float, y: Float) = floatArrayOf((x - dx) / zoom, (y - dy) / zoom)
+    private fun versPhoto(x: Float, y: Float): FloatArray {
+        val qx = (x - dx) / zoom; val qy = (y - dy) / zoom
+        return floatArrayOf(qx * ca + qy * sa, qy * ca - qx * sa)
+    }
+    private fun ecran(x: Float, y: Float) = floatArrayOf(dx + (x * ca - y * sa) * zoom, dy + (x * sa + y * ca) * zoom)
 
     /** Où se trouve à l'écran un point de la photo (0 à 1) : pour le banc d'essai. */
-    fun versEcran(x: Float, y: Float) = e.photo!!.let { floatArrayOf(dx + x * it.width * zoom, dy + y * it.height * zoom) }
+    fun versEcran(x: Float, y: Float) = e.photo!!.let { ecran(x * it.width, y * it.height) }
 
     private fun toute() {
         val b = e.photo ?: return
-        val marge = 24 * dp
+        val marge = if (e.plein) 0f else 24 * dp
+        angle = 0f
         mini = min((width - 2 * marge) / b.width, (height - 2 * marge) / b.height)
         zoom = mini
         dx = (width - b.width * zoom) / 2
@@ -102,8 +125,11 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private fun retenir() {
         val b = e.photo ?: return
         val bord = 80 * dp
-        dx = dx.coerceIn(bord - b.width * zoom, max(bord - b.width * zoom, width - bord))
-        dy = dy.coerceIn(bord - b.height * zoom, max(bord - b.height * zoom, height - bord))
+        val l = b.width.toFloat(); val h = b.height.toFloat()
+        val coins = listOf(ecran(0f, 0f), ecran(l, 0f), ecran(0f, h), ecran(l, h))
+        val x0 = coins.minOf { it[0] }; val x1 = coins.maxOf { it[0] }; val y0 = coins.minOf { it[1] }; val y1 = coins.maxOf { it[1] }
+        dx += if (x1 < bord) bord - x1 else if (x0 > width - bord) width - bord - x0 else 0f
+        dy += if (y1 < bord) bord - y1 else if (y0 > height - bord) height - bord - y0 else 0f
     }
 
     override fun onDraw(c: Canvas) {
@@ -111,13 +137,14 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (ajusteVu != e.ajuster || lv != width || hv != height) { ajusteVu = e.ajuster; lv = width; hv = height; toute() }
         val v = if (voirAvant) e.origine ?: b else b
         lisse.isFilterBitmap = zoom < 4 // très près : voir les vrais points
-        m.setScale(b.width * zoom / v.width, b.height * zoom / v.height)
-        m.postTranslate(dx, dy)
+        c.save() // à partir d'ici : en points de la photo
+        c.translate(dx, dy)
+        c.rotate(angle)
+        c.scale(zoom, zoom)
+        m.setScale(b.width / v.width.toFloat(), b.height / v.height.toFloat())
         c.drawBitmap(v, m, lisse)
         if (!voirAvant && (crayon != null || e.aDessin)) {
             c.save()
-            c.translate(dx, dy)
-            c.scale(zoom, zoom)
             c.clipRect(0, 0, b.width, b.height)
             e.dessin.dessiner(c, lisse)
             c.restore()
@@ -126,19 +153,15 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (k != null && !voirAvant && e.onglet == Onglet.IA && (e.aChoix || avantPeinture != null)) {
             voile.color = accent
             voile.alpha = 130
-            m.setScale(b.width * zoom / k.width, b.height * zoom / k.height)
-            m.postTranslate(dx, dy)
+            m.setScale(b.width / k.width.toFloat(), b.height / k.height.toFloat())
             c.drawBitmap(k, m, voile)
         }
+        e.texteMis?.dessiner(c)
+        c.restore() // à partir d'ici : en points de l'écran
         e.texteMis?.let {
-            c.save()
-            c.translate(dx, dy)
-            c.scale(zoom, zoom)
-            it.dessiner(c)
             val r = it.place()
-            c.restore()
             trait.color = accent
-            c.drawRect(dx + r.left * zoom, dy + r.top * zoom, dx + r.right * zoom, dy + r.bottom * zoom, trait)
+            c.drawPath(contour(r.left, r.top, r.right, r.bottom), trait)
         }
         if (!tour.isEmpty) { trait.color = accent; c.drawPath(tour, trait) }
         if (prend) {
@@ -158,9 +181,16 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         }
     }
 
+    /** Un cadre de la photo, à l'écran (la page peut être tournée). */
+    private fun contour(x0: Float, y0: Float, x1: Float, y1: Float) = Path().apply {
+        for ((i, p) in listOf(ecran(x0, y0), ecran(x1, y0), ecran(x1, y1), ecran(x0, y1)).withIndex()) if (i == 0) moveTo(p[0], p[1]) else lineTo(p[0], p[1])
+        close()
+    }
+
     override fun onHoverEvent(ev: MotionEvent): Boolean {
         val s = souris(ev, 0)
         val fini = ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT || (if (s) !permise(ev) else !stylet(ev.getToolType(0)))
+        if (stylet(ev.getToolType(0))) dernierStylet = ev.eventTime
         gommeSurvol = ev.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
         survol = if (fini) null else floatArrayOf(ev.x, ev.y)
         invalidate()
@@ -199,6 +229,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             if (!permise(ev)) return false
             if (gestePave(ev) || e.espace || ev.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { commencerDeplacement(ev, -1); return true }
         }
+        noterTouches(ev, action, i)
+        if (action == MotionEvent.ACTION_DOWN) e.volet = null // toucher la page referme ce qui est ouvert
         when (action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val t = ev.getToolType(i)
@@ -243,10 +275,34 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             }
             MotionEvent.ACTION_CANCEL -> { if (actif >= 0) lacher(false); deplace = false }
         }
+        if (action == MotionEvent.ACTION_UP && toucheBonne && toucheNombre in 2..3 && ev.eventTime - toucheDebut < 300 && reglages[Reglages.Entree.GESTES]) {
+            if (toucheNombre == 2) e.annuler() else e.retablir()
+        }
         return true
     }
 
-    // ---------- déplacer et zoomer
+    /** Suit les doigts pour reconnaître un toucher bref à deux ou trois ; jamais la paume à côté d'un stylet. */
+    private fun noterTouches(ev: MotionEvent, action: Int, i: Int) {
+        for (k in 0 until ev.pointerCount) if (stylet(ev.getToolType(k))) { dernierStylet = ev.eventTime; toucheBonne = false }
+        when (action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    touches.clear()
+                    toucheDebut = ev.eventTime
+                    toucheBonne = !souris(ev, 0) && !stylet(ev.getToolType(0)) && (dernierStylet == 0L || ev.eventTime - dernierStylet > 600)
+                }
+                touches[ev.getPointerId(i)] = floatArrayOf(ev.getX(i), ev.getY(i))
+                toucheNombre = ev.pointerCount
+            }
+            MotionEvent.ACTION_MOVE -> for (k in 0 until ev.pointerCount) {
+                val p = touches[ev.getPointerId(k)] ?: continue
+                if (hypot(ev.getX(k) - p[0], ev.getY(k) - p[1]) > 14 * dp) toucheBonne = false
+            }
+            else -> if (ev.flags and MotionEvent.FLAG_CANCELED != 0 || action == MotionEvent.ACTION_CANCEL) toucheBonne = false
+        }
+    }
+
+    // ---------- déplacer, zoomer et tourner
 
     private fun centre(ev: MotionEvent, sans: Int) {
         fx = 0f; fy = 0f; nb = 0; ecart = 0f
@@ -254,23 +310,39 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (nb == 0) return
         fx /= nb; fy /= nb
         for (k in 0 until ev.pointerCount) if (k != sans) ecart += hypot(ev.getX(k) - fx, ev.getY(k) - fy)
+        val deux = (0 until ev.pointerCount).filter { it != sans }.take(2)
+        if (deux.size == 2) direction = atan2(ev.getY(deux[1]) - ev.getY(deux[0]), ev.getX(deux[1]) - ev.getX(deux[0])) * 180 / PI.toFloat()
     }
 
-    private fun commencerDeplacement(ev: MotionEvent, sans: Int) { deplace = true; centre(ev, sans) }
+    private fun commencerDeplacement(ev: MotionEvent, sans: Int) { deplace = true; tourne = 0f; angleVoulu = angle; centre(ev, sans) }
 
-    private fun zoomer(x: Float, y: Float, ax: Float, ay: Float, facteur: Float) {
+    private fun zoomer(x: Float, y: Float, ax: Float, ay: Float, facteur: Float, nouvelAngle: Float = angle) {
+        val p = versPhoto(ax, ay)
         val z = (zoom * facteur).coerceIn(min(mini, 1f) * 0.5f, 24f)
-        dx = x - (ax - dx) * z / zoom
-        dy = y - (ay - dy) * z / zoom
         zoom = z
+        angle = nouvelAngle
+        dx = x - (p[0] * ca - p[1] * sa) * z
+        dy = y - (p[0] * sa + p[1] * ca) * z
         retenir()
         invalidate()
     }
 
     private fun deplacer(ev: MotionEvent) {
-        val ax = fx; val ay = fy; val ae = ecart; val an = nb
+        val ax = fx; val ay = fy; val ae = ecart; val an = nb; val ad = direction
         centre(ev, -1)
-        if (an == nb) zoomer(fx, fy, ax, ay, if (nb > 1 && ae > 10 * dp && ecart > 10 * dp) ecart / ae else 1f)
+        var a = angle
+        if (an == nb && nb >= 2 && e.onglet == Onglet.DESSIN) {
+            var d = direction - ad
+            d -= 360 * round(d / 360)
+            val avant = abs(tourne) > 10 // zoomer ne doit pas faire tourner un peu la page
+            tourne += d
+            if (avant) {
+                angleVoulu += d
+                val droit = 90 * round(angleVoulu / 90)
+                a = if (abs(angleVoulu - droit) < 5) droit else angleVoulu
+            }
+        }
+        if (an == nb) zoomer(fx, fy, ax, ay, if (nb > 1 && ae > 10 * dp && ecart > 10 * dp) ecart / ae else 1f, a)
     }
 
     override fun onGenericMotionEvent(ev: MotionEvent): Boolean {
@@ -326,7 +398,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (s != null) {
             // tenu normalement (moins de 35° de la verticale) : droit ; presque couché (75°) : à plat
             val incline = if (stylet(t)) ((penche * 180 / PI.toFloat() - 35) / 40).coerceIn(0f, 1f) else 0f
-            s.point(p[0], p[1], if (stylet(t)) pression else 0.6f, incline, sens - PI.toFloat() / 2)
+            s.point(p[0], p[1], if (stylet(t)) pression else 0.6f, incline, sens - (90 + angle) * PI.toFloat() / 180)
         } else if (p[0] >= 0 && p[1] >= 0 && p[0] < e.dessin.l && p[1] < e.dessin.h) {
             val ix = p[0].toInt(); val iy = p[1].toInt()
             val d = e.dessin.lire(ix, iy, 1, 1)[0]; val f = e.photo!!.getPixel(ix, iy)
@@ -347,10 +419,15 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 peint.strokeWidth = max(1f, largeur)
                 peint.xfermode = if (enlever) PorterDuffXfermode(PorterDuff.Mode.CLEAR) else null
                 // + 0,01 : un simple point se dessine aussi
-                Canvas(k).drawLine((px - dx) * r, (py - dy) * r, (x - dx) * r + 0.01f, (y - dy) * r, peint)
+                val q = k.width / e.photo!!.width.toFloat()
+                val a = versPhoto(px, py); val b = versPhoto(x, y)
+                Canvas(k).drawLine(a[0] * q, a[1] * q, b[0] * q + 0.01f, b[1] * q, peint)
             }
             Outil.ENTOURER -> { tour.lineTo(x, y); points.add(versPhoto(x, y)) }
-            Outil.TEXTE -> if (bouge) e.texteMis?.let { e.texteMis = it.copy(x = it.x + (x - px) / zoom, y = it.y + (y - py) / zoom) }
+            Outil.TEXTE -> if (bouge) e.texteMis?.let {
+                val a = versPhoto(px, py); val b = versPhoto(x, y)
+                e.texteMis = it.copy(x = it.x + b[0] - a[0], y = it.y + b[1] - a[1])
+            }
             else -> {}
         }
         if (e.outil == Outil.TEXTE && !bouge) return // petit tremblement : on part du premier point

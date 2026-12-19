@@ -35,7 +35,7 @@ val RACCOURCIS = listOf(
     Raccourci("Ctrl + 2", R.string.onglet_dessin, KeyEvent.KEYCODE_2), Raccourci("Ctrl + 3", R.string.onglet_ia, KeyEvent.KEYCODE_3),
     Raccourci("Ctrl + 0", R.string.ajuster, KeyEvent.KEYCODE_0), Raccourci("+  −", R.string.zoom),
     Raccourci("B", R.string.dessiner), Raccourci("E", R.string.gomme), Raccourci("I", R.string.pipette),
-    Raccourci("T", R.string.texte), Raccourci("H", R.string.main), Raccourci("[  ]", R.string.taille),
+    Raccourci("T", R.string.texte), Raccourci("H", R.string.main), Raccourci("[  ]", R.string.taille), Raccourci("F11", R.string.plein),
 )
 
 /**
@@ -65,9 +65,15 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
         return true
     }
     if (code == KeyEvent.KEYCODE_ESCAPE) { // jamais « quitter » : seulement renoncer à ce qui est en cours
-        if (e.texteMis != null) e.texteMis = null else e.crayons.pipette = false
+        when {
+            e.texteMis != null -> e.texteMis = null
+            e.crayons.pipette -> e.crayons.pipette = false
+            e.volet != null -> e.volet = null
+            else -> e.plein = false
+        }
         return true
     }
+    if (code == KeyEvent.KEYCODE_F11) { if (premier) e.plein = !e.plein; return true }
     if (ecrit) return false
     when (ev.unicodeChar.toChar()) {
         '[' -> { e.grossir(1 / 1.12f); return true }

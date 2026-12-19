@@ -35,14 +35,19 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 class Couleurs(
     val fond: Color, val panneau: Color, val bordure: Color, val texte: Color, val discret: Color, val pastille: Color,
@@ -174,13 +179,22 @@ fun Ecran(e: Etat) {
         if (u != null && e.occupe == null) { e.recue = null; if (e.modifie) question = Question(R.string.autre, R.string.continuer) { e.ouvrir(u) } else e.ouvrir(u) }
     }
     LaunchedEffect(e.commande) { if (e.commande == Commande.OUVRIR) { e.commande = null; if (e.occupe == null) demander() } }
+    LaunchedEffect(e.plein) {
+        val w = activite?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(w, w.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (e.plein) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    val miroir = if (reglages.gaucher) LayoutDirection.Rtl else LayoutDirection.Ltr // les deux colonnes changent de côté, pas leur contenu
     BackHandler(e.modifie) { question = Question(R.string.quitter, R.string.perdre) { activite?.finish() } }
+    BackHandler(e.plein) { if (e.volet != null) e.volet = null else e.plein = false }
 
-    Column(Modifier.fillMaxSize().background(k.fond).safeDrawingPadding()) {
-        Barre(e, demander, page, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
-        Row(Modifier.weight(1f)) {
-            Outils(e)
-            Box(Modifier.weight(1f).fillMaxHeight().background(k.canevas).clipToBounds(), Alignment.Center) {
+    Column(Modifier.fillMaxSize().background(k.fond).then(if (e.plein) Modifier else Modifier.safeDrawingPadding())) {
+        if (!e.plein) Barre(e, demander, page, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
+        CompositionLocalProvider(LocalLayoutDirection provides miroir) { Row(Modifier.weight(1f)) {
+            if (!e.plein) Droit { Outils(e) }
+            Box(Modifier.weight(1f).fillMaxHeight().background(k.canevas).clipToBounds(), Alignment.Center) { Droit {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
@@ -199,10 +213,11 @@ fun Ecran(e: Etat) {
                         }
                     }
                 }
-            }
-            Panneau(e) { BancEssai(e, toile) }
-        }
-        Etat_(e)
+                if (e.plein) BarreFlottante(e)
+            } }
+            if (!e.plein) Droit { Panneau(e) { BancEssai(e, toile) } }
+        } }
+        if (!e.plein) Etat_(e)
     }
 
     question?.let { q ->
@@ -222,6 +237,9 @@ fun Ecran(e: Etat) {
         text = { Text(e.mesures().ifEmpty { stringResource(R.string.aucune) }) },
     )
 }
+
+@Composable
+private fun Droit(f: @Composable () -> Unit) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = f)
 
 private class Question(val titre: Int, val bouton: Int, val faire: () -> Unit)
 
@@ -302,6 +320,7 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
             Alignment.Center,
         ) { Icone(Traces.oeil) }
         Bouton(Traces.ajuster, stringResource(R.string.ajuster), photo) { e.ajuster++ }
+        Bouton(Traces.plein, stringResource(R.string.plein), photo) { e.plein = true }
         Bouton(Traces.tailles, stringResource(R.string.affichage), f = tailles)
         Bouton(Traces.montre, stringResource(R.string.mesures), f = mesures)
     }

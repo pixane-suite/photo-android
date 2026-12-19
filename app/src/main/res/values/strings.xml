@@ -147,6 +147,16 @@
     <string name="aucune">Nothing measured yet.</string>
     <string name="jpeg">JPEG (small file)</string>
     <string name="png">PNG (no loss)</string>
+    <string name="plein">Full screen</string>
+    <string name="plein_sortir">Leave full screen</string>
+    <string name="deplacer_barre">Move the bar</string>
+    <string name="crayons">Pencils</string>
+    <string name="taille_opacite">Size and opacity</string>
+    <string name="main_dessine">Drawing hand</string>
+    <string name="gaucher">Left</string>
+    <string name="droitier">Right</string>
+    <string name="e_gestes">Finger gestures</string>
+    <string name="e_gestes_aide">Two-finger tap: undo. Three-finger tap: redo.</string>
     <string name="zoom">Zoom in, zoom out</string>
     <string name="entrees">Ways of working</string>
     <string name="e_doigt">Drawing with a finger</string>
@@ -184,7 +194,7 @@
     <string name="crayons_titre">PENCILS AND BRUSHES</string>
     <string name="stable">Steadier line</string>
     <string name="tout_effacer">Erase the whole drawing</string>
-    <string name="aide_dessin">The drawing stays above the photo, which never changes. Pen: press, tilt; its button or its eraser erases. Two fingers: move and zoom.</string>
+    <string name="aide_dessin">The drawing stays above the photo, which never changes. Pen: press, tilt; its button or its eraser erases. Two fingers: move, zoom, turn the page; a short tap undoes.</string>
     <string name="aide_pipette">Touch the image to pick its colour.</string>
     <string name="b_crayon">Pencil</string>
     <string name="b_stylo">Pen</string>
