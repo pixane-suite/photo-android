@@ -8,12 +8,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -68,6 +70,9 @@ fun FenetreAPropos(fermer: () -> Unit) {
                 Text(stringResource(R.string.ap_vie_privee), fontSize = 14.sp, color = k.texte)
                 ImageLicence()
                 Text(stringResource(R.string.ap_composants), fontSize = 13.sp, color = k.discret)
+                Image(painterResource(R.drawable.presentation), stringResource(R.string.image_presentation), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillWidth)
+                Text(stringResource(R.string.ap_image), fontSize = 13.sp, color = k.texte)
+                Pastille(stringResource(R.string.voir_photo_origine), false) { voirPage(c, "https://commons.wikimedia.org/wiki/File:Maserati_250F_pic1.jpg") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pastille(stringResource(R.string.licence), false) { texte = R.string.licence to c.getString(R.string.fichier_licence) }
                     Pastille(stringResource(R.string.elements_tiers), false) { texte = R.string.elements_tiers to "LICENCES_TIERS.md" }

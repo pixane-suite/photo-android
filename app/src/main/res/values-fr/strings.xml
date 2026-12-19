@@ -61,10 +61,13 @@
     <string name="elements_tiers">Éléments tiers</string>
     <string name="page_github">Page GitHub</string>
     <string name="ap_suite">Fait partie de la Suite Pixane.</string>
-    <string name="ap_quoi">Retouche photo pour tablette, avec une IA calculée sur la tablette elle-même : choisir un objet, l\'effacer, agrandir, écrire sur la photo.</string>
+    <string name="ap_quoi">Retouche photo et dessin pour tablette, avec une IA calculée sur la tablette elle-même : choisir un objet, l\'effacer, agrandir.</string>
     <string name="ap_auteur">© 2026 Georges Christophe (chrypox). Licence Pixane 1.3 : gratuit, code source disponible, non commercial. Modifications permises en gardant le nom de l\'auteur et la même licence.</string>
     <string name="ap_vie_privee">Vie privée : pas de compte, pas de publicité, pas de statistiques. Vos photos restent sur la tablette, sauf si vous activez vous-même « Autre IA » et confirmez chaque photo envoyée.</string>
     <string name="ap_composants">Construit avec ONNX Runtime (MIT), Jetpack Compose et Kotlin (Apache-2.0). Modèles d\'IA : SAM 2.1 et LaMa (Apache-2.0), Real-ESRGAN (BSD-3-Clause).</string>
+    <string name="ap_image">Merci à Alf van Beem pour la photo de la voiture de course (« Maserati 250F pic1 », Wikimedia Commons, domaine public). Fond, insignes et inscriptions retirés pour Pixane ; la moitié dessinée a été tracée par un programme, avec le crayon de cette application. Pixane n\'a aucun lien avec la marque de cette voiture.</string>
+    <string name="voir_photo_origine">Voir la photo d\'origine</string>
+    <string name="image_presentation">Une voiture de course, moitié photo, moitié dessin au crayon</string>
     <string name="comment">Comment ça marche</string>
     <string name="aide_base_t">Sans rien faire</string>
     <string name="aide_base">Choisir, effacer et agrandir sont calculés sur la tablette. Rien n\'est envoyé. « Autre IA » est facultatif et éteint tant que vous ne l\'activez pas.</string>

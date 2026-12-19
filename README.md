@@ -1,5 +1,9 @@
 # Pixane Photo pour tablette Android
 
+![Une voiture de course, moitié photo, moitié dessin au crayon](docs/presentation.jpg)
+
+*Merci à **Alf van Beem** pour la photo ([« Maserati 250F pic1 »](https://commons.wikimedia.org/wiki/File:Maserati_250F_pic1.jpg), Wikimedia Commons, domaine public). La moitié droite est tracée par un programme, avec le crayon de Pixane Photo. Aucun lien avec la marque de la voiture. / Thank you to **Alf van Beem** for the photo (public domain). The right half is drawn by a script, with the Pixane Photo pencil. No link with the maker of the car.*
+
 Version allégée de Pixane Photo (Suite Pixane), en trois onglets sur la même image :
 
 - **Photo** : recadrer, redresser, tourner, miroir ; lumière et couleurs (neuf réglages et « Auto ») ; filtres ; retouche au pinceau (tampon, flou, netteté, éclaircir, assombrir) ; texte ;

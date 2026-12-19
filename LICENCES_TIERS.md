@@ -14,6 +14,8 @@ LaMa (effacer / erase) : Apache-2.0, Samsung Research
 
 Real-ESRGAN (upscale) : BSD-3-Clause, Copyright (c) 2021, Xintao Wang
 
+Image de présentation / presentation image : d'après la photo / based on the photo « Maserati 250F pic1.jpg », Alf van Beem, domaine public / public domain, https://commons.wikimedia.org/wiki/File:Maserati_250F_pic1.jpg. Merci à son auteur / Thank you to its author. Fond, insignes et inscriptions retirés ; moitié droite tracée par un programme, avec le crayon de Pixane Photo / Background, badges and lettering removed; right half drawn by a script, with the Pixane Photo pencil. Aucun lien avec la marque de la voiture / No link with the maker of the car.
+
 
 === MIT License ===
 

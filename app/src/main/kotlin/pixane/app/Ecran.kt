@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,14 +34,17 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -200,20 +204,7 @@ fun Ecran(e: Etat) {
                     it.prendreClavier()
                     it.invalidate()
                 }
-                if (e.photo == null) Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.accueil), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.accueil_aide), color = k.discret)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, ouvrir)
-                        Box {
-                            var menu by remember { mutableStateOf(false) }
-                            Pastille(stringResource(R.string.page_blanche), false, e.occupe == null) { menu = true }
-                            Pages(menu, { menu = false }, page)
-                        }
-                    }
-                    Text(stringResource(R.string.mes_dessins), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
-                    GrilleDessins(e, Modifier.fillMaxWidth().weight(1f, false)) {}
-                }
+                if (e.photo == null) Accueil(e, ouvrir, page)
                 if (e.plein) BarreFlottante(e)
             } }
             if (!e.plein) Droit { Panneau(e) { BancEssai(e, toile) } }
@@ -229,6 +220,38 @@ fun Ecran(e: Etat) {
         title = { Text(stringResource(R.string.mesures)) },
         text = { Text(e.mesures().ifEmpty { stringResource(R.string.aucune) }) },
     )
+}
+
+/** Sans photo : l'image de présentation, de quoi commencer, et les dessins gardés. À côté si l'écran est large, sinon dessous. */
+@Composable
+private fun Accueil(e: Etat, ouvrir: () -> Unit, page: (Int, Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
+    val large = maxWidth > maxHeight * 1.15f && maxWidth > 560.dp
+    val image: @Composable (Modifier) -> Unit = { m ->
+        Image(painterResource(R.drawable.presentation), stringResource(R.string.image_presentation), m.aspectRatio(1.5f).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
+    }
+    val suite: @Composable (Modifier) -> Unit = { m ->
+        Column(m, Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.accueil), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.accueil_aide), color = LocalCouleurs.current.discret, textAlign = TextAlign.Center)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, ouvrir)
+                Box {
+                    var menu by remember { mutableStateOf(false) }
+                    Pastille(stringResource(R.string.page_blanche), false, e.occupe == null) { menu = true }
+                    Pages(menu, { menu = false }, page)
+                }
+            }
+            Text(stringResource(R.string.mes_dessins), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+            GrilleDessins(e, Modifier.fillMaxWidth().weight(1f, false)) {}
+        }
+    }
+    if (large) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
+        Box(Modifier.weight(1.25f), Alignment.Center) { image(Modifier.fillMaxWidth()) }
+        suite(Modifier.weight(1f).fillMaxHeight())
+    } else Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        image(Modifier.widthIn(max = this@BoxWithConstraints.maxHeight * 0.66f)) // jamais plus de 44 % de la hauteur
+        suite(Modifier.fillMaxWidth().weight(1f, false))
+    }
 }
 
 @Composable
