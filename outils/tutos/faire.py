@@ -83,12 +83,13 @@ def tableau():
         adb("push", f"D:/dev-pixane/android/dessin/{n}.png", f"/sdcard/Pictures/calque-{n}.png")
         sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/calque-{n}.png"); time.sleep(2)
         t.toucher("selection", "inserer"); time.sleep(3)
-        b = t.ou("^Photo taken" if t.langue == "en" else "^Photo prise")  # la plus récente d'abord
+        b = t.ou("^Photo taken")  # la plus récente d'abord ; ce choix est dans la langue de la tablette
         sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}"); time.sleep(3)
         t.ou("poser_ici")
         t.trait([(1675 + 13.05 * k, 1155 + 8.15 * k) for k in range(21)])
         t.toucher("poser_ici"); t.pret()
     t.toucher("dessiner", "b_gouache"); couleur("#C62828")
+    t.trait([(864 + 4 * k, 424) for k in range(10)])  # le pavillon : la couleur entre dans « Récentes »
 
 
 def t08():
@@ -140,7 +141,7 @@ def t13():
     for _ in range(4):
         sh("input swipe 1280 1050 1280 500 300"); time.sleep(.5)
     t.toucher("activer_suite"); t.capture("13-1", ["case_accepte", "activer"])
-    t.toucher("case_accepte", "activer"); t.toucher("fermer"); t.toucher("onglet_ia")
+    t.toucher("case_accepte", "activer"); t.toucher("fermer"); t.toucher("onglet_ia"); time.sleep(1); t.pret()
     t.voir("autre_ia"); t.toucher("autre_ia"); time.sleep(3)
     t.capture("13-2", ["case_droit", "choisir_appli"])
 

@@ -13,13 +13,13 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 > **Rien n'est envoyé.** Pas de compte, pas de publicité, pas de statistiques, et **pas d'accès à Internet** : l'autorisation n'existe même pas dans l'application.
 
-**[Télécharger](../../releases/latest)** · **[13 tutoriels illustrés](#par-où-commencer)** · **[Guide](#guide)**
+**[Télécharger](../../releases)** · **[13 tutoriels illustrés](#par-où-commencer)** · **[Guide](#guide)**
 
 ## Un tableau peint avec ses pinceaux
 
 ![Le tableau se peint dans l'application : pinceaux, couleurs, calques](docs/voilier.webp)
 
-*Filmé dans l'application. Ce voilier est entièrement imaginaire : aucune photo n'a servi. Un programme a donné les coups de pinceau (166 000) aux vrais pinceaux de Pixane Photo, sur trois calques ; les longs passages sont accélérés, et c'est indiqué. [Voir la vidéo en grand](docs/voilier.mp4) · [le tableau fini](docs/voilier.jpg)*
+*Filmé dans l'application. Ce voilier est entièrement imaginaire : aucune photo n'a servi. Un programme a donné les coups de pinceau (166 000) aux vrais pinceaux de Pixane Photo, sur trois calques ; les longs passages sont accélérés, et c'est indiqué. [Voir la vidéo en grand](https://github.com/pixane-suite/photo-android/releases/download/v0.1.0/Pixane-Photo-Android-voilier.mp4) · [le tableau fini](docs/voilier.jpg)*
 
 ## Ce que l'application sait faire
 
@@ -53,7 +53,7 @@ Trois onglets, sur la même image :
 
 ## Télécharger
 
-**[Pixane Photo pour Android](../../releases/latest)** (`Pixane-Photo-Android-<version>.apk`, environ 400 Mo : les modèles d'IA sont dedans, rien d'autre n'est à télécharger).
+**[Pixane Photo pour Android](../../releases)** (`Pixane-Photo-Android-<version>.apk`, environ 400 Mo : les modèles d'IA sont dedans, rien d'autre n'est à télécharger).
 
 | | Minimum |
 |---|---|
@@ -67,7 +67,7 @@ Essayé sur une **Lenovo Idea Tab 11″ (8 Go, Android 17)** avec son stylet ; l
 
 ### Installer
 
-1. Sur la tablette, ouvrir [la page de téléchargement](../../releases/latest) et toucher le fichier `.apk`.
+1. Sur la tablette, ouvrir [la page de téléchargement](../../releases) et toucher le fichier `.apk`.
 2. Ouvrir le fichier téléchargé. Android demande d'autoriser cette source : **Paramètres**, puis **Autoriser cette source**, et revenir.
 3. Toucher **Installer**.
 

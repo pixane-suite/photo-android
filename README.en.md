@@ -13,13 +13,13 @@ Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs w
 
 > **Nothing is sent.** No account, no advertising, no statistics, and **no Internet access**: the app does not even have the permission.
 
-**[Download](../../releases/latest)** · **[13 illustrated tutorials](#where-to-start)** · **[Guide](#guide)**
+**[Download](../../releases)** · **[13 illustrated tutorials](#where-to-start)** · **[Guide](#guide)**
 
 ## A painting made with its brushes
 
 ![The painting being made in the app: brushes, colours, layers](docs/voilier.webp)
 
-*Filmed in the app. This boat is entirely imaginary: no photo was used. A script gave the brush strokes (166,000) to the real brushes of Pixane Photo, on three layers; the long parts are sped up, and marked as such. [Watch the large video](docs/voilier.mp4) · [the finished painting](docs/voilier.jpg)*
+*Filmed in the app. This boat is entirely imaginary: no photo was used. A script gave the brush strokes (166,000) to the real brushes of Pixane Photo, on three layers; the long parts are sped up, and marked as such. [Watch the large video](https://github.com/pixane-suite/photo-android/releases/download/v0.1.0/Pixane-Photo-Android-voilier.mp4) · [the finished painting](docs/voilier.jpg)*
 
 ## What the app can do
 
@@ -53,7 +53,7 @@ Three tabs, on the same image:
 
 ## Download
 
-**[Pixane Photo for Android](../../releases/latest)** (`Pixane-Photo-Android-<version>.apk`, about 400 MB: the AI models are inside, there is nothing else to download).
+**[Pixane Photo for Android](../../releases)** (`Pixane-Photo-Android-<version>.apk`, about 400 MB: the AI models are inside, there is nothing else to download).
 
 | | Minimum |
 |---|---|
@@ -67,7 +67,7 @@ Tried on a **Lenovo Idea Tab 11″ (8 GB, Android 17)** with its pen; the recomm
 
 ### Installing
 
-1. On the tablet, open [the download page](../../releases/latest) and touch the `.apk` file.
+1. On the tablet, open [the download page](../../releases) and touch the `.apk` file.
 2. Open the downloaded file. Android asks you to allow this source: **Settings**, then **Allow from this source**, and go back.
 3. Touch **Install**.
 
