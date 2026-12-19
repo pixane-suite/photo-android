@@ -2,7 +2,13 @@ package pixane.app
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -12,7 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -22,7 +33,7 @@ import kotlin.math.roundToInt
 /** Taille des icônes, en dp. */
 val LocalIcones = staticCompositionLocalOf { 26 }
 
-/** Tailles de l'affichage, gardées sur la tablette. */
+/** Couleur et tailles de l'affichage, gardées sur la tablette. */
 class Reglages(c: Context) {
     private val p = c.getSharedPreferences("reglages", Context.MODE_PRIVATE)
 
@@ -31,6 +42,21 @@ class Reglages(c: Context) {
         TEXTE("echelle_texte", listOf(80, 90, 100, 115, 130, 150), 100),
         ICONES("taille_icones", listOf(20, 26, 32, 40), 26),
     }
+
+    /** Couleurs au choix : nuance du thème clair (texte blanc dessus), nuance du thème sombre. */
+    enum class Teinte(val nom: Int, val clair: Long, val sombre: Long) {
+        BORDEAUX(R.string.bordeaux, 0xFF8E1F3B, 0xFFC23A5B),
+        ROUGE(R.string.rouge, 0xFFC62828, 0xFFFF7F74),
+        ORANGE(R.string.orange, 0xFFB35400, 0xFFF0A04B),
+        VERT(R.string.vert, 0xFF2E7D32, 0xFF6CC070),
+        TURQUOISE(R.string.turquoise, 0xFF00796B, 0xFF4DC0B1),
+        BLEU(R.string.bleu, 0xFF0F6CBD, 0xFF4A9FE8),
+        VIOLET(R.string.violet, 0xFF6D4BC3, 0xFFB39DF0),
+    }
+
+    var teinte: Teinte
+        get() = Teinte.entries.find { it.name == p.getString("teinte", null) } ?: Teinte.BORDEAUX
+        set(v) = p.edit().putString("teinte", v.name).apply()
 
     operator fun get(t: Taille) = p.getInt(t.cle, t.normale).let { v -> if (v in t.valeurs) v else t.normale }
     operator fun set(t: Taille, v: Int) = p.edit().putInt(t.cle, v).apply()
@@ -64,6 +90,18 @@ fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
         title = { Text(stringResource(R.string.affichage)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+                Text(stringResource(R.string.couleur), fontWeight = FontWeight.Medium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                    val sombre = isSystemInDarkTheme()
+                    for (c in Reglages.Teinte.entries) {
+                        val nom = stringResource(c.nom); val choisie = c == r.teinte; val k = LocalCouleurs.current
+                        Box(
+                            Modifier.size(48.dp).clip(CircleShape).border(if (choisie) 3.dp else 0.dp, if (choisie) k.texte else Color.Transparent, CircleShape)
+                                .clickable { r.teinte = c; changer() }.semantics { contentDescription = nom; selected = choisie }
+                                .padding(6.dp).background(Color(if (sombre) c.sombre else c.clair), CircleShape),
+                        )
+                    }
+                }
                 for ((t, nom) in listOf(Reglages.Taille.INTERFACE to R.string.taille_interface, Reglages.Taille.TEXTE to R.string.taille_texte, Reglages.Taille.ICONES to R.string.taille_icones)) {
                     val i = t.valeurs.indexOf(r[t])
                     fun aller(k: Int): (() -> Unit)? = t.valeurs.getOrNull(k)?.let { v -> { r[t] = v; changer() } }

@@ -60,7 +60,15 @@
     <string name="continuer">Ouvrir</string>
     <string name="mesures">Temps mesurés</string>
     <string name="fermer">Fermer</string>
-    <string name="affichage">Taille de l\'affichage</string>
+    <string name="affichage">Affichage</string>
+    <string name="bordeaux">Bordeaux</string>
+    <string name="rouge">Rouge</string>
+    <string name="orange">Orange</string>
+    <string name="vert">Vert</string>
+    <string name="turquoise">Turquoise</string>
+    <string name="bleu">Bleu</string>
+    <string name="violet">Violet</string>
+    <string name="couleur">Couleur</string>
     <string name="taille_interface">Toute l\'interface</string>
     <string name="taille_texte">Texte</string>
     <string name="taille_icones">Icônes</string>

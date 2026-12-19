@@ -1,6 +1,5 @@
 package pixane.app
 
-import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,19 +58,21 @@ private val Sombre = Couleurs(
 )
 val LocalCouleurs = staticCompositionLocalOf { Sombre }
 
-/** Mêmes couleurs que Pixane Photo sur PC ; accent : celui de la tablette (Android 12 et plus). */
+/** Mêmes couleurs que Pixane Photo sur PC ; accent : la couleur choisie dans « Affichage ». */
 @Composable
 fun Theme(f: @Composable () -> Unit) {
     val sombre = isSystemInDarkTheme()
     val b = if (sombre) Sombre else Clair
     val c = LocalContext.current
-    val k = if (Build.VERSION.SDK_INT < 31) b else Couleurs(
+    val teinte = Reglages(c).teinte
+    val accent = Color(if (sombre) teinte.sombre else teinte.clair)
+    val k = Couleurs(
         b.fond, b.panneau, b.bordure, b.texte, b.discret, b.pastille, b.canevas,
-        Color(c.getColor(if (sombre) android.R.color.system_accent1_300 else android.R.color.system_accent1_600)), b.accentTexte,
-        Color(c.getColor(if (sombre) android.R.color.system_accent1_800 else android.R.color.system_accent1_100)),
+        accent, if (accent.luminance() < 0.2f) Color.White else Sombre.accentTexte, lerp(b.panneau, accent, if (sombre) 0.28f else 0.16f),
     )
     val m = (if (sombre) darkColorScheme() else lightColorScheme()).copy(
         primary = k.accent, onPrimary = k.accentTexte, surface = k.panneau, onSurface = k.texte,
+        secondaryContainer = k.accentDoux, onSecondaryContainer = k.texte, surfaceTint = k.accent, // sinon le mauve de Material (curseurs)
         surfaceContainerHigh = k.panneau, surfaceContainer = k.panneau, onSurfaceVariant = k.discret,
     )
     MaterialTheme(colorScheme = m) {
