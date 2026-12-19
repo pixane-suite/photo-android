@@ -19,6 +19,7 @@ fun main(a: Array<String>) {
         val r = BufferedImage(b.width, b.height, BufferedImage.TYPE_INT_RGB); r.graphics.drawImage(b, 0, 0, null); ImageIO.write(r, "png", File(d, "$nom-$s.png"))
     }
     val ia = Ia(File(System.getenv("LOCALAPPDATA"), "Pixane/modeles"), System.getenv("FILS")?.toInt() ?: 4, false)
+    ia.details = System.getenv("SANS_DETAILS") == null
     if (a[0] == "agrandir") {
         val f = a[3].toInt(); val s = BufferedImage(photo.l * f, photo.h * f, BufferedImage.TYPE_INT_ARGB)
         ia.agrandir(photo, f, ImagePc(s)) { true }; sauver(s, "x$f")

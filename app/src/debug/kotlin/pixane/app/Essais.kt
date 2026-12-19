@@ -128,7 +128,7 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
     var texteEn by remember { mutableStateOf<Offset?>(null) }
     var remarque by remember { mutableStateOf("") }
     val reglages = remember { c.getSharedPreferences("captures", android.content.Context.MODE_PRIVATE) }
-    var mail by remember { mutableStateOf(reglages.getString("mail", "")!!) } // gardée sur la tablette seulement, jamais dans le code
+    var mail by remember { mutableStateOf(reglages.getString("mail", null) ?: c.getString(R.string.mail_captures)) } // gardée sur la tablette seulement, jamais dans le code
     var demander by remember { mutableStateOf(false) }
     fun envoyer() {
         val f = enregistrer(c, b, formes, e, remarque) ?: return

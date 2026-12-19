@@ -49,6 +49,24 @@ fun Masque.elargir(r: Int): Masque {
     return s
 }
 
+/** Bouche les petits trous entourés par le choix (un bout oublié entre deux jambes), pas les grands (l'intérieur d'un anneau). */
+fun Masque.boucher(max: Int): Masque {
+    val vu = BooleanArray(l * h); val pile = IntArray(l * h)
+    for (i0 in v.indices) {
+        if (v[i0].toInt() != 0 || vu[i0]) continue
+        var n = 0; var fin = 0; var bord = false
+        pile[fin++] = i0; vu[i0] = true
+        while (n < fin) {
+            val i = pile[n++]; val x = i % l; val y = i / l
+            if (x == 0 || y == 0 || x == l - 1 || y == h - 1) bord = true
+            fun voir(j: Int) { if (!vu[j] && v[j].toInt() == 0) { vu[j] = true; pile[fin++] = j } }
+            if (x > 0) voir(i - 1); if (x < l - 1) voir(i + 1); if (y > 0) voir(i - l); if (y < h - 1) voir(i + l)
+        }
+        if (!bord && fin <= max) for (k in 0 until fin) v[pile[k]] = 1
+    }
+    return this
+}
+
 /** Les morceaux séparés du masque ; ceux dont les cadres (avec « marge ») se touchent sont réunis. */
 fun Masque.morceaux(marge: Int): List<Cadre> {
     val vu = BooleanArray(l * h)

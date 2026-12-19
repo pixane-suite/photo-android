@@ -125,8 +125,9 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
 
         e.outil = Outil.TOUCHER
         mesurer("Toucher le voilier") { trait(listOf(0.44f to 0.55f), doigt, 80) }
-        verifier("voilier choisi (%.1f %%)".format(choisis()), choisis() in 1f..4f)
-        mesurer("Annuler le choix") { e.annuler() }
+        mesurer("Ajouter la coque") { trait(listOf(0.425f to 0.645f), doigt, 80) }
+        verifier("voilier choisi (%.1f %%)".format(choisis()), choisis() in 1.6f..3f)
+        mesurer("Annuler 2 fois") { e.annuler(); e.annuler() }
         verifier("choix vide", !e.aChoix)
 
         e.outil = Outil.ENTOURER
@@ -149,8 +150,27 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("photo d'avant retrouvée", copie().sameAs(depart))
         mesurer("Rétablir") { e.retablir() }
         verifier("effacement retrouvé", copie().sameAs(efface))
+
+        mesurer("Effacer un bateau (chaud)") {
+            e.outil = Outil.ENTOURER
+            trait(tour(0.257f, 0.134f, 0.015f, 0.016f), stylet, 600)
+            while (e.occupe != null) delay(30)
+            e.effacer()
+        }
+        e.outil = Outil.TEXTE
+        mesurer("Poser un texte") {
+            trait(listOf(0.5f to 0.3f), doigt, 80)
+            for (i in 1.."Vacances en mer".length) { e.texteMis = e.texteMis!!.copy(texte = "Vacances en mer".take(i)); delay(60) }
+            trait((0..20).map { 0.5f to 0.3f + 0.25f * it / 20 }, doigt, 800)
+        }
+        verifier("texte déplacé (%.2f)".format(e.texteMis!!.y / e.photo!!.height), e.texteMis!!.y / e.photo!!.height in 0.5f..0.6f)
+        val sansTexte = copie()
+        e.poserTexte()
+        verifier("texte posé", !copie().sameAs(sansTexte) && e.texteMis == null)
+        e.annuler()
+        verifier("texte annulé", copie().sameAs(sansTexte))
+        e.retablir()
         e.outil = Outil.TOUCHER
-        mesurer("Effacer encore (chaud)") { trait(listOf(0.10f to 0.10f), doigt, 80) }
 
         val l = e.photo!!.width
         mesurer("Upscale x2") { e.agrandir(2) }

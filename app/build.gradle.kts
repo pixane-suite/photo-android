@@ -1,6 +1,13 @@
+import java.util.Properties
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
 
+// adresse proposée pour les captures d'essai : lue dans local.properties, jamais dans le dépôt
+val mailCaptures = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+    .getProperty("mail.captures", "")
+
 android {
+    buildFeatures { resValues = true }
     namespace = "pixane.app"
     compileSdk = 36
     buildToolsVersion = "36.1.0"
@@ -13,7 +20,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
     buildTypes {
-        debug { applicationIdSuffix = ".essai"; ndk { abiFilters += "x86_64" } } // à côté de la vraie application, jamais à sa place
+        debug { applicationIdSuffix = ".essai"; resValue("string", "mail_captures", mailCaptures); ndk { abiFilters += "x86_64" } } // à côté de la vraie application, jamais à sa place
         release { isMinifyEnabled = false }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

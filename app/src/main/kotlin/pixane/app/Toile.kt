@@ -20,8 +20,8 @@ import kotlin.math.min
 
 /**
  * La photo, le choix et les gestes. Stylet : l'outil (la pression règle la largeur ; bouton ou gomme = retirer).
- * Doigts : deux pour déplacer et zoomer ; un seul tient l'outil tant qu'aucun stylet n'a servi, ensuite il déplace
- * (la paume ne peint donc jamais).
+ * Doigts : deux pour déplacer et zoomer. Un seul : toucher un objet et placer le texte, toujours ; peindre et entourer,
+ * tant qu'aucun stylet n'a servi, ensuite il déplace (la paume ne peint donc jamais).
  */
 @SuppressLint("ViewConstructor")
 class Toile(c: Context, private val e: Etat) : View(c) {
@@ -105,6 +105,16 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             m.postTranslate(dx, dy)
             c.drawBitmap(k, m, voile)
         }
+        e.texteMis?.let {
+            c.save()
+            c.translate(dx, dy)
+            c.scale(zoom, zoom)
+            it.dessiner(c)
+            val r = it.place()
+            c.restore()
+            trait.color = accent
+            c.drawRect(dx + r.left * zoom, dy + r.top * zoom, dx + r.right * zoom, dy + r.bottom * zoom, trait)
+        }
         if (!tour.isEmpty) { trait.color = accent; c.drawPath(tour, trait) }
         survol?.let { c.drawCircle(it[0], it[1], if (e.outil == Outil.PINCEAU) e.taille * dp / 2 else 5 * dp, rond) }
     }
@@ -140,7 +150,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     prendre(ev, i, t)
                 } else if (tient >= 0 && stylet(ev.getToolType(tient))) {
                     // la paume pendant que le stylet travaille : ignorée
-                } else if (action == MotionEvent.ACTION_DOWN && (t == MotionEvent.TOOL_TYPE_MOUSE || !styletVu)) {
+                } else if (action == MotionEvent.ACTION_DOWN && (t == MotionEvent.TOOL_TYPE_MOUSE || !styletVu || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER)) {
                     prendre(ev, i, t)
                 } else {
                     if (actif >= 0) lacher(false) // un deuxième doigt : c'était pour zoomer
@@ -149,7 +159,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val k = ev.findPointerIndex(actif)
-                if (k >= 0) {
+                if (k >= 0 && e.outil == Outil.TOUCHER && !stylet(ev.getToolType(k))) {
+                    // un doigt qui glisse avec l'outil Toucher : déplacer la photo
+                    if (hypot(ev.getX(k) - departX, ev.getY(k) - departY) > 10 * dp) { lacher(false); commencerDeplacement(ev, -1) }
+                } else if (k >= 0) {
                     for (n in 0 until ev.historySize)
                         suivre(ev.getHistoricalX(k, n), ev.getHistoricalY(k, n), ev.getHistoricalPressure(k, n), ev.getToolType(k))
                     suivre(ev.getX(k), ev.getY(k), ev.getPressure(k), ev.getToolType(k))
@@ -234,8 +247,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 Canvas(k).drawLine((px - dx) * r, (py - dy) * r, (x - dx) * r + 0.01f, (y - dy) * r, peint)
             }
             Outil.ENTOURER -> { tour.lineTo(x, y); points.add(versPhoto(x, y)) }
+            Outil.TEXTE -> if (bouge) e.texteMis?.let { e.texteMis = it.copy(x = it.x + (x - px) / zoom, y = it.y + (y - py) / zoom) }
             else -> {}
         }
+        if (e.outil == Outil.TEXTE && !bouge) return // petit tremblement : on part du premier point
         px = x; py = y
     }
 
@@ -254,6 +269,13 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 avantPeinture?.let { if (bon) e.garderChoix(it) else k.mettre(it) }
                 avantPeinture = null
                 e.choixPeint()
+            }
+            Outil.TEXTE -> if (bon && !bouge) {
+                val p = versPhoto(departX, departY)
+                val t = e.texteMis
+                // toucher : mettre un texte, ou amener ici celui en cours
+                if (p[0] in 0f..b.width.toFloat() && p[1] in 0f..b.height.toFloat())
+                    e.texteMis = t?.copy(x = p[0], y = p[1]) ?: TexteMis("", p[0], p[1], max(b.width, b.height) / 16f)
             }
             Outil.MAIN -> {}
         }

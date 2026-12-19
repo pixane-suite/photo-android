@@ -15,6 +15,17 @@ TEXTES = [  # nom, anglais, français
     ("entourer", "Outline", "Entourer"),
     ("pinceau", "Brush", "Pinceau"),
     ("main", "Hand", "Main"),
+    ("texte", "Text", "Texte"),
+    ("texte_titre", "TEXT", "TEXTE"),
+    ("aide_texte", "Touch the photo where the text goes, then write. Drag to move it.",
+     "Touchez la photo là où va le texte, puis écrivez. Glissez pour le déplacer."),
+    ("votre_texte", "Your text", "Votre texte"),
+    ("gras", "Bold", "Gras"),
+    ("italique", "Italic", "Italique"),
+    ("ombre", "Shadow", "Ombre"),
+    ("angle", "Angle", "Angle"),
+    ("poser", "Put on the photo", "Poser sur la photo"),
+    ("enlever", "Discard", "Enlever"),
     ("aide_toucher", "Touch an object: the AI selects it whole. Touch another one to add it.",
      "Touchez un objet : l'IA le choisit en entier. Touchez-en un autre pour l'ajouter."),
     ("aide_entourer", "Draw around the object: the AI finds its exact outline.",
@@ -64,7 +75,7 @@ TEXTES = [  # nom, anglais, français
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
 ]
-ICONES = ("ouvrir", "enregistrer", "annuler", "retablir", "ajuster", "baguette", "lasso", "pinceau", "main", "effacer", "upscale")
+ICONES = ("ouvrir", "enregistrer", "annuler", "retablir", "ajuster", "baguette", "lasso", "pinceau", "texte", "main", "effacer", "upscale")
 
 
 def textes():

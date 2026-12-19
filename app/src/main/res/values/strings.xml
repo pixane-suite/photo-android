@@ -11,6 +11,16 @@
     <string name="entourer">Outline</string>
     <string name="pinceau">Brush</string>
     <string name="main">Hand</string>
+    <string name="texte">Text</string>
+    <string name="texte_titre">TEXT</string>
+    <string name="aide_texte">Touch the photo where the text goes, then write. Drag to move it.</string>
+    <string name="votre_texte">Your text</string>
+    <string name="gras">Bold</string>
+    <string name="italique">Italic</string>
+    <string name="ombre">Shadow</string>
+    <string name="angle">Angle</string>
+    <string name="poser">Put on the photo</string>
+    <string name="enlever">Discard</string>
     <string name="aide_toucher">Touch an object: the AI selects it whole. Touch another one to add it.</string>
     <string name="aide_entourer">Draw around the object: the AI finds its exact outline.</string>
     <string name="aide_pinceau">Paint over what must go (shadows and reflections too). With a pen, press harder for a wider stroke.</string>

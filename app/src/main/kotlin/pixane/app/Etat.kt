@@ -3,6 +3,7 @@ package pixane.app
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -25,7 +26,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 
-enum class Outil { TOUCHER, ENTOURER, PINCEAU, MAIN }
+enum class Outil { TOUCHER, ENTOURER, PINCEAU, TEXTE, MAIN }
 
 /** Un pas de l'historique : l'appliquer rend le pas inverse. */
 private class Pas(val change: Boolean, val faire: () -> Pas)
@@ -40,14 +41,19 @@ class Etat(private val c: Context) {
     private val memoire = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
     private val econome = memoire <= 5_500_000_000L
     private val pointsMax = if (econome) 12_000_000 else 24_000_000
-    private val ia = Ia(File(c.filesDir, "modeles"), Runtime.getRuntime().availableProcessors().coerceIn(2, 4), econome)
+    private val dossierModeles = File(c.filesDir, "modeles-1") // changer le numéro quand un modèle ou ONNX Runtime change
+    private val ia = Ia(dossierModeles, Runtime.getRuntime().availableProcessors().coerceIn(2, 4), econome, garderPrets = true)
 
     var photo by mutableStateOf<Bitmap?>(null); private set
     var origine: Bitmap? = null; private set
     var choix: Bitmap? = null; private set
     var version by mutableIntStateOf(0); private set // la photo ou le choix a changé : redessiner
     var aChoix by mutableStateOf(false); private set
-    var outil by mutableStateOf(Outil.TOUCHER)
+    private var outilActuel by mutableStateOf(Outil.TOUCHER)
+    var outil: Outil
+        get() = outilActuel
+        set(v) { if (v != Outil.TEXTE && v != Outil.MAIN) poserTexte(); outilActuel = v }
+    var texteMis by mutableStateOf<TexteMis?>(null) // texte pas encore posé : se modifie et se déplace
     var retirer by mutableStateOf(false)
     var taille by mutableFloatStateOf(48f) // pinceau, en dp à l'écran
     var occupe by mutableStateOf<String?>(null); private set
@@ -68,6 +74,7 @@ class Etat(private val c: Context) {
 
     private fun lancer(quoi: Int, travail: () -> String?) {
         if (occupe != null) return
+        poserTexte() // un texte en cours fait partie de la photo
         occupe = texte(quoi)
         avance = -1f
         stop = false
@@ -95,11 +102,12 @@ class Etat(private val c: Context) {
 
     /** Les modèles livrés avec l'application, copiés une fois là où le moteur IA peut les lire. */
     private fun preparer() {
-        val d = File(c.filesDir, "modeles")
+        val d = dossierModeles
+        if (!d.exists()) c.filesDir.listFiles { f -> f.name.startsWith("modeles") }?.forEach { it.deleteRecursively() }
         d.mkdirs()
         for (n in listOf("suivi-vision", "suivi-decodeur", "lama-pixane", "agrandir-x4")) {
             val f = File(d, "$n.onnx")
-            if (f.length() == c.assets.openFd("$n.onnx").use { it.length }) continue
+            if (File(d, "$n.pret.onnx").exists() || f.length() == c.assets.openFd("$n.onnx").use { it.length }) continue
             dire(R.string.prepare)
             val part = File(d, "$n.part")
             c.assets.open("$n.onnx").use { e -> part.outputStream().use { e.copyTo(it, 1 shl 20) } }
@@ -124,6 +132,7 @@ class Etat(private val c: Context) {
         ia.oublier()
         surEcran {
             avant.clear(); apres.clear(); historique()
+            texteMis = null
             photo = b; origine = copie; choix = m; aChoix = false; modifie = false
             ajuster++; version++
         }
@@ -208,7 +217,26 @@ class Etat(private val c: Context) {
         texte(R.string.enregistree)
     }
 
-    fun annuler() = deplacer(avant, apres)
+    /** Dessine le texte en cours dans la photo (un pas d'Annuler). */
+    fun poserTexte() {
+        val t = texteMis ?: return
+        val b = photo
+        texteMis = null
+        if (t.texte.isBlank() || b == null || occupe != null) return
+        val r = t.place()
+        val x0 = r.left.toInt().coerceIn(0, b.width); val x1 = (r.right + 1).toInt().coerceIn(0, b.width)
+        val y0 = r.top.toInt().coerceIn(0, b.height); val y1 = (r.bottom + 1).toInt().coerceIn(0, b.height)
+        if (x1 <= x0 || y1 <= y0) return
+        val k = Cadre(x0, y0, x1 - x0, y1 - y0)
+        val dessous = Bitmap.createBitmap(ImageBitmap(b).lire(k.x, k.y, k.l, k.h), k.l, k.h, Bitmap.Config.ARGB_8888)
+        t.dessiner(Canvas(b).apply { clipRect(x0, y0, x1, y1) })
+        garder(pasMorceaux(listOf(k to dessous), choix!!.octets()))
+        modifie = true
+        calcul.execute { ia.oublier() }
+        version++
+    }
+
+    fun annuler() { if (texteMis != null) texteMis = null else deplacer(avant, apres) }
     fun retablir() = deplacer(apres, avant)
 
     // ---------- historique

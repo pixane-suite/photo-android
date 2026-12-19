@@ -15,7 +15,7 @@ class Point(val x: Float, val y: Float, val genre: Int)
 class Interrompu : RuntimeException()
 
 /** Les modèles, chargés quand il faut. Un seul fil à la fois (appels déjà mis en file par l'application). */
-class Ia(private val dossier: File, private val fils: Int, private val econome: Boolean) : AutoCloseable {
+class Ia(private val dossier: File, private val fils: Int, private val econome: Boolean, private val garderPrets: Boolean = false) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val ouvertes = HashMap<String, OrtSession>()
     private var traits: OrtSession.Result? = null
@@ -23,14 +23,25 @@ class Ia(private val dossier: File, private val fils: Int, private val econome: 
     /** Durées mesurées (ms), pour juger la vitesse sur une vraie tablette. */
     val durees = LinkedHashMap<String, Long>()
 
+    /** Reprendre les détails ailleurs dans la photo ; faux : seulement ce qu'invente LaMa (pour comparer). */
+    var details = true
+
     private fun session(nom: String): OrtSession {
         ouvertes[nom]?.let { return it }
         if (econome) { ouvertes.values.forEach { it.close() }; ouvertes.clear() } // peu de mémoire : un modèle à la fois
+        val brut = File(dossier, "$nom.onnx"); val pret = File(dossier, "$nom.pret.onnx")
         return mesurer("charger $nom") {
             OrtSession.SessionOptions().use { o ->
                 o.setIntraOpNumThreads(fils)
-                o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                env.createSession(File(dossier, "$nom.onnx").path, o)
+                if (garderPrets && pret.exists()) {
+                    o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT) // déjà fait la première fois
+                    env.createSession(pret.path, o)
+                } else {
+                    o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                    val part = File(dossier, "$nom.pret.part")
+                    if (garderPrets) o.setOptimizedModelFilePath(part.path)
+                    env.createSession(brut.path, o).also { if (garderPrets && part.renameTo(pret)) brut.delete() }
+                }
             }
         }.also { ouvertes[nom] = it }
     }
@@ -53,6 +64,7 @@ class Ia(private val dossier: File, private val fils: Int, private val econome: 
         for (c in 0 until 3) for (i in 0 until n) p[c * n + i] = (p[c * n + i] / 255f - moy[c]) / ect[c]
         val s = session("suivi-vision")
         mesurer("regarder") { tenseur(p, 1, 3, COTE.toLong(), COTE.toLong()).use { x -> traits = s.run(mapOf("pixel_values" to x)) } }
+        ouvertes.remove("suivi-vision")?.close() // ne sert qu'une fois par photo : rendre sa mémoire
         // sans souvenir d'autres images : même correction que Pixane Video
         val f2 = (traits!!.get("feats2").get() as OnnxTensor).floatBuffer
         val t = FloatArray(f2.remaining()); f2.get(t)
@@ -110,7 +122,7 @@ class Ia(private val dossier: File, private val fils: Int, private val econome: 
         if (surface == 0) return
         val e = photo.l / choix.l.toFloat()
         // un peu plus large que l'objet : son contour flou et le début de son ombre partent avec lui
-        val large = choix.elargir(ceil(3 + sqrt(surface.toFloat()) * 0.05f).toInt().coerceAtMost(28))
+        val large = choix.elargir(ceil(3 + sqrt(surface.toFloat()) * 0.05f).toInt().coerceAtMost(28)).boucher(surface / 50)
         val s = session("lama-pixane")
         mesurer("effacer") {
             for (m in large.morceaux(24)) {
@@ -129,7 +141,8 @@ class Ia(private val dossier: File, private val fils: Int, private val econome: 
         val c = Cadre(x0, y0, l, h)
         val px = photo.lire(x0, y0, l, h)
         val n = LAMA * LAMA
-        val x = reduire(plans(px, l, h), LAMA, LAMA).v
+        val reference = reduire(plans(px, l, h), LAMA, LAMA).v
+        val x = reference.copyOf()
         // tout point qui touche un peu le trou est dans le trou
         val trou = FloatArray(n)
         for (y in 0 until LAMA) for (xx in 0 until LAMA) {
@@ -147,7 +160,9 @@ class Ia(private val dossier: File, private val fils: Int, private val econome: 
             }
         } }
         val neuf = reduire(Plans(LAMA, LAMA, r), l, h).v
-        val grain = grain(px, l, h, x0, y0, masque, e)
+        val ou = if (details) Texture.chercher(reference, trou, r, LAMA) else null
+        if (ou != null) Texture.poser(px, l, h, neuf, reference, r, trou, ou, LAMA)
+        val grain = if (ou != null) 0f else grain(px, l, h, x0, y0, masque, e) // les détails copiés ont déjà le grain
         avant(c, px.copyOf())
         val hasard = java.util.Random(7)
         val np = l * h

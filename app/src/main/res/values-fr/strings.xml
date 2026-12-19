@@ -11,6 +11,16 @@
     <string name="entourer">Entourer</string>
     <string name="pinceau">Pinceau</string>
     <string name="main">Main</string>
+    <string name="texte">Texte</string>
+    <string name="texte_titre">TEXTE</string>
+    <string name="aide_texte">Touchez la photo là où va le texte, puis écrivez. Glissez pour le déplacer.</string>
+    <string name="votre_texte">Votre texte</string>
+    <string name="gras">Gras</string>
+    <string name="italique">Italique</string>
+    <string name="ombre">Ombre</string>
+    <string name="angle">Angle</string>
+    <string name="poser">Poser sur la photo</string>
+    <string name="enlever">Enlever</string>
     <string name="aide_toucher">Touchez un objet : l\'IA le choisit en entier. Touchez-en un autre pour l\'ajouter.</string>
     <string name="aide_entourer">Entourez l\'objet : l\'IA trouve son contour exact.</string>
     <string name="aide_pinceau">Peignez ce qui doit partir (ombres et reflets aussi). Au stylet, appuyez plus fort pour un trait plus large.</string>

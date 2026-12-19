@@ -152,7 +152,7 @@ fun Ecran(e: Etat) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.accent.toArgb()
-                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.texteMis}".let { _ -> "photo" }
                     it.invalidate()
                 }
                 if (e.photo == null) Column(Modifier.padding(32.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
@@ -197,7 +197,7 @@ private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, mes
             }
         }
         Spacer(Modifier.width(16.dp))
-        Bouton(Traces.annuler, stringResource(R.string.annuler), libre && e.peutAnnuler) { e.annuler() }
+        Bouton(Traces.annuler, stringResource(R.string.annuler), libre && (e.peutAnnuler || e.texteMis != null)) { e.annuler() }
         Bouton(Traces.retablir, stringResource(R.string.retablir), libre && e.peutRetablir) { e.retablir() }
         Spacer(Modifier.weight(1f))
         val nom = stringResource(R.string.comparer)
@@ -216,7 +216,8 @@ private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, mes
 private fun Outils(e: Etat) {
     val liste = listOf(
         Triple(Outil.TOUCHER, Traces.baguette, R.string.toucher), Triple(Outil.ENTOURER, Traces.lasso, R.string.entourer),
-        Triple(Outil.PINCEAU, Traces.pinceau, R.string.pinceau), Triple(Outil.MAIN, Traces.main, R.string.main),
+        Triple(Outil.PINCEAU, Traces.pinceau, R.string.pinceau),
+        Triple(Outil.TEXTE, Traces.texte, R.string.texte), Triple(Outil.MAIN, Traces.main, R.string.main),
     )
     Column(Modifier.width(84.dp).fillMaxHeight().padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         for ((o, t, n) in liste) Bouton(t, stringResource(n), choisi = e.outil == o, legende = true) { e.outil = o }
@@ -225,29 +226,21 @@ private fun Outils(e: Etat) {
 
 @Composable
 private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
-    val k = LocalCouleurs.current
     val libre = e.occupe == null
     Column(
         Modifier.width(290.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(10.dp),
     ) {
-        Titre(stringResource(R.string.choix))
+        essai() // en haut : toujours visible
+        Titre(stringResource(if (e.outil == Outil.TEXTE) R.string.texte_titre else R.string.choix))
         val aide = when (e.outil) {
             Outil.TOUCHER -> R.string.aide_toucher
             Outil.ENTOURER -> R.string.aide_entourer
             Outil.PINCEAU -> R.string.aide_pinceau
+            Outil.TEXTE -> R.string.aide_texte
             Outil.MAIN -> R.string.aide_main
         }
         Text(stringResource(aide), fontSize = 14.sp)
-        Text(stringResource(R.string.aide_stylet), fontSize = 13.sp, color = k.discret)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pastille(stringResource(R.string.ajouter), !e.retirer) { e.retirer = false }
-            Pastille(stringResource(R.string.retirer), e.retirer) { e.retirer = true }
-        }
-        if (e.outil == Outil.PINCEAU) {
-            Text("${stringResource(R.string.taille)} : ${e.taille.toInt()}", fontSize = 14.sp)
-            Slider(e.taille, { e.taille = it }, valueRange = 8f..160f)
-        }
-        Pastille(stringResource(R.string.vider), false, libre && e.aChoix) { e.vider() }
+        if (e.outil == Outil.TEXTE) PanneauTexte(e) else Choix(e, libre)
         Titre(stringResource(R.string.ia))
         Action(Traces.effacer, stringResource(R.string.effacer), stringResource(R.string.effacer_aide), libre && e.aChoix) { e.effacer() }
         for (f in listOf(2, 4)) {
@@ -255,8 +248,21 @@ private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
             val mot = stringResource(if (e.photo == null || possible) R.string.agrandir_aide else R.string.trop_grand)
             Action(Traces.upscale, "${stringResource(R.string.agrandir)} ×$f", mot, libre && possible) { e.agrandir(f) }
         }
-        essai()
     }
+}
+
+@Composable
+private fun Choix(e: Etat, libre: Boolean) {
+    Text(stringResource(R.string.aide_stylet), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pastille(stringResource(R.string.ajouter), !e.retirer) { e.retirer = false }
+        Pastille(stringResource(R.string.retirer), e.retirer) { e.retirer = true }
+    }
+    if (e.outil == Outil.PINCEAU) {
+        Text("${stringResource(R.string.taille)} : ${e.taille.toInt()}", fontSize = 14.sp)
+        Slider(e.taille, { e.taille = it }, valueRange = 8f..160f)
+    }
+    Pastille(stringResource(R.string.vider), false, libre && e.aChoix) { e.vider() }
 }
 
 @Composable
