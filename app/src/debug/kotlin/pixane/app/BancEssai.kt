@@ -83,6 +83,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
     private suspend fun mesurer(quoi: String, f: suspend () -> Unit): Long {
         dire(quoi)
         delay(700) // le temps de lire ce qui va se passer
+        while (e.occupe != null) delay(30) // l'IA regarde quand on arrive dans son onglet
         val t0 = SystemClock.elapsedRealtime()
         f()
         delay(60)
@@ -119,7 +120,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         (0..48).map { val a = 2 * PI * it / 48; (x + rx * cos(a)).toFloat() to (y + ry * sin(a)).toFloat() }
 
     private fun choisis() = e.choix!!.octets().let { v -> v.count { it.toInt() != 0 } * 100f / v.size }
-    private fun copie() = e.photo!!.copy(e.photo!!.config!!, false)
+    private fun copie() = e.image().copy(e.photo!!.config!!, false)
 
     suspend fun jouer() {
         check(!e.modifie) { "photo modifiée pas enregistrée" }
@@ -132,7 +133,8 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
 
         val fichier = File(c.cacheDir, "banc.jpg")
         c.assets.open("banc.jpg").use { i -> fichier.outputStream().use { i.copyTo(it) } }
-        mesurer("Ouvrir, regarder") { e.ouvrir(Uri.fromFile(fichier)) }
+        mesurer("Ouvrir") { e.ouvrir(Uri.fromFile(fichier)) }
+        mesurer("Onglet IA, regarder") { e.onglet = Onglet.IA }
         e.retirer = false
         val depart = copie()
 
@@ -184,6 +186,35 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("texte annulé", copie().sameAs(sansTexte))
         e.retablir()
         e.outil = Outil.TOUCHER
+
+        e.onglet = Onglet.DESSIN
+        val sansDessin = copie()
+        for (b in pixane.coeur.Brosse.entries) {
+            e.crayons.brosse = b
+            e.crayons.couleur = 0xC62828 + b.ordinal * 0x1B17
+            val y = 0.06f + 0.085f * b.ordinal
+            mesurer("Dessiner " + b.name.lowercase()) { trait((0..40).map { 0.05f + 0.35f * it / 40 to y + 0.02f * sin(it / 5f) }, stylet, 500) }
+        }
+        val dessine = copie()
+        verifier("dessin fait", !dessine.sameAs(sansDessin))
+        e.crayons.gomme = true
+        mesurer("Gomme") { trait((0..20).map { 0.2f to 0.03f + 0.9f * it / 20 }, stylet, 500) }
+        val gomme = copie()
+        verifier("gommé", !gomme.sameAs(dessine))
+        e.crayons.gomme = false
+        mesurer("Bouton du stylet") { trait((0..20).map { 0.3f to 0.03f + 0.9f * it / 20 }, stylet, 500, MotionEvent.BUTTON_STYLUS_PRIMARY) }
+        verifier("bouton gomme", !copie().sameAs(gomme))
+        e.annuler()
+        verifier("annuler rend le trait", copie().sameAs(gomme))
+        repeat(12) { e.annuler() }
+        verifier("tout annulé : photo intacte", copie().sameAs(sansDessin))
+        repeat(12) { e.retablir() }
+        verifier("tout rétabli", copie().sameAs(gomme))
+        e.effacerDessin()
+        verifier("dessin effacé", !copie().sameAs(gomme))
+        e.annuler()
+        verifier("dessin retrouvé", copie().sameAs(gomme))
+        e.onglet = Onglet.IA
 
         val l = e.photo!!.width
         mesurer("Upscale x2") { e.agrandir(2) }

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,15 +83,15 @@ fun Theme(f: @Composable () -> Unit) {
 }
 
 @Composable
-fun Icone(t: Pair<String, String>, cote: Int = LocalIcones.current) {
+fun Icone(t: Pair<String, String>, cote: Int = LocalIcones.current, couleur: Color? = null) {
     val k = LocalCouleurs.current
     val a = remember(t) { PathParser().parsePathString(t.first).toPath() }
     val b = remember(t) { if (t.second.isEmpty()) null else PathParser().parsePathString(t.second).toPath() }
     Canvas(Modifier.size(cote.dp)) {
         scale(size.width / 24f, pivot = Offset.Zero) {
             val s = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            drawPath(a, k.texte, style = s)
-            b?.let { drawPath(it, k.trait, style = s) }
+            drawPath(a, couleur ?: k.texte, style = s)
+            b?.let { drawPath(it, couleur ?: k.trait, style = s) }
         }
     }
 }
@@ -140,7 +141,7 @@ fun Curseur(v: Float, f: (Float) -> Unit, valueRange: ClosedFloatingPointRange<F
 }
 
 @Composable
-private fun Titre(t: String) =
+fun Titre(t: String) =
     Text(t, color = LocalCouleurs.current.discret, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 
 @Composable
@@ -148,36 +149,43 @@ fun Ecran(e: Etat) {
     val k = LocalCouleurs.current
     val contexte = LocalContext.current
     val activite = contexte as? ComponentActivity
-    var question by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var quitter by remember { mutableStateOf(false) }
+    var question by remember { mutableStateOf<Question?>(null) }
     var mesures by remember { mutableStateOf(false) }
     var tailles by rememberSaveable { mutableStateOf(false) } // reste ouverte quand l'écran est redessiné
     val reglages = remember { Reglages(contexte) }
     var toile by remember { mutableStateOf<Toile?>(null) }
     val choisir = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) e.ouvrir(it) }
     val ouvrir = { choisir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val demander = { if (e.modifie) { quitter = false; question = ouvrir } else ouvrir() }
+    val demander = { if (e.modifie) question = Question(R.string.autre, R.string.continuer, ouvrir) else ouvrir() }
+    val page = { l: Int, h: Int -> if (e.modifie) question = Question(R.string.autre_page, R.string.commencer) { e.nouvellePage(l, h) } else e.nouvellePage(l, h) }
     LaunchedEffect(e.recue, e.occupe) {
         val u = e.recue
-        if (u != null && e.occupe == null) { e.recue = null; if (e.modifie) { quitter = false; question = { e.ouvrir(u) } } else e.ouvrir(u) }
+        if (u != null && e.occupe == null) { e.recue = null; if (e.modifie) question = Question(R.string.autre, R.string.continuer) { e.ouvrir(u) } else e.ouvrir(u) }
     }
-    BackHandler(e.modifie) { quitter = true; question = { activite?.finish() } }
+    BackHandler(e.modifie) { question = Question(R.string.quitter, R.string.perdre) { activite?.finish() } }
 
     Column(Modifier.fillMaxSize().background(k.fond).safeDrawingPadding()) {
-        Barre(e, demander, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
+        Barre(e, demander, page, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
         Row(Modifier.weight(1f)) {
             Outils(e)
             Box(Modifier.weight(1f).fillMaxHeight().background(k.canevas).clipToBounds(), Alignment.Center) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
-                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.texteMis}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis}".let { _ -> "photo" }
                     it.invalidate()
                 }
                 if (e.photo == null) Column(Modifier.padding(32.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.accueil), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(R.string.accueil_aide), color = k.discret)
-                    Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, demander)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, demander)
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            Pastille(stringResource(R.string.page_blanche), false, e.occupe == null) { menu = true }
+                            Pages(menu, { menu = false }, page)
+                        }
+                    }
                 }
             }
             Panneau(e) { BancEssai(e, toile) }
@@ -188,9 +196,9 @@ fun Ecran(e: Etat) {
     question?.let { q ->
         AlertDialog(
             { question = null },
-            { TextButton({ question = null; q() }) { Text(stringResource(if (quitter) R.string.perdre else R.string.continuer)) } },
+            { TextButton({ question = null; q.faire() }) { Text(stringResource(q.bouton)) } },
             dismissButton = { TextButton({ question = null }) { Text(stringResource(R.string.rester)) } },
-            title = { Text(stringResource(if (quitter) R.string.quitter else R.string.autre)) },
+            title = { Text(stringResource(q.titre)) },
             text = { Text(stringResource(R.string.quitter_texte)) },
         )
     }
@@ -203,13 +211,61 @@ fun Ecran(e: Etat) {
     )
 }
 
+private class Question(val titre: Int, val bouton: Int, val faire: () -> Unit)
+
+/** Les grandeurs d'une page blanche ; l'A4 s'imprime à 300 points par pouce. */
 @Composable
-private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) {
+private fun Pages(ouvert: Boolean, fermer: () -> Unit, page: (Int, Int) -> Unit) = DropdownMenu(ouvert, fermer) {
+    for ((n, l, h) in listOf(
+        Triple(R.string.page_paysage, 2560, 1600), Triple(R.string.page_portrait, 1600, 2560), Triple(R.string.page_carree, 2048, 2048),
+        Triple(R.string.page_a4_debout, 2480, 3508), Triple(R.string.page_a4_couchee, 3508, 2480),
+    )) DropdownMenuItem({ Text("${stringResource(n)}  ($l × $h)") }, { fermer(); page(l, h) })
+}
+
+/** Photo, Dessin, IA : la même image, d'autres outils. */
+@Composable
+private fun Onglets(e: Etat) {
+    val k = LocalCouleurs.current
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(k.pastille).padding(4.dp), Arrangement.spacedBy(4.dp)) {
+        for ((o, t, n) in listOf(
+            Triple(Onglet.PHOTO, Traces.photo, R.string.onglet_photo), Triple(Onglet.DESSIN, Traces.crayon, R.string.onglet_dessin),
+            Triple(Onglet.IA, Traces.baguette, R.string.onglet_ia),
+        )) {
+            val choisi = e.onglet == o
+            Row(
+                Modifier.clip(RoundedCornerShape(10.dp)).background(if (choisi) k.accent else Color.Transparent)
+                    .clickable { e.onglet = o }.semantics { selected = choisi }.heightIn(min = 44.dp).padding(horizontal = 18.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Icone(t, couleur = if (choisi) k.accentTexte else null)
+                Text(stringResource(n), color = if (choisi) k.accentTexte else k.texte, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Barre(e: Etat, ouvrir: () -> Unit, page: (Int, Int) -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) =
+    BoxWithConstraints {
+        val large = maxWidth >= 960.dp // sinon les onglets passent dessous
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Boutons(e, large, ouvrir, page, voirAvant, tailles, mesures)
+            if (!large) { Onglets(e); Spacer(Modifier.height(6.dp)) }
+        }
+    }
+
+@Composable
+private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, Int) -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) {
     var format by remember { mutableStateOf(false) }
     val libre = e.occupe == null
     val photo = e.photo != null
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Bouton(Traces.ouvrir, stringResource(R.string.ouvrir), libre, f = ouvrir)
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            Bouton(Traces.page, stringResource(R.string.page_blanche), libre) { menu = true }
+            Pages(menu, { menu = false }, page)
+        }
         Box {
             Bouton(Traces.enregistrer, stringResource(R.string.enregistrer), libre && photo) { format = true }
             DropdownMenu(format, { format = false }) {
@@ -221,6 +277,7 @@ private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, tai
         Bouton(Traces.annuler, stringResource(R.string.annuler), libre && (e.peutAnnuler || e.texteMis != null)) { e.annuler() }
         Bouton(Traces.retablir, stringResource(R.string.retablir), libre && e.peutRetablir) { e.retablir() }
         Spacer(Modifier.weight(1f))
+        if (onglets) { Onglets(e); Spacer(Modifier.weight(1f)) }
         val nom = stringResource(R.string.comparer)
         Box(
             Modifier.size((LocalIcones.current + 26).dp).alpha(if (photo) 1f else 0.35f).semantics { contentDescription = nom }.pointerInput(Unit) {
@@ -236,12 +293,22 @@ private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, tai
 
 @Composable
 private fun Outils(e: Etat) {
-    val liste = listOf(
-        Triple(Outil.TOUCHER, Traces.baguette, R.string.toucher), Triple(Outil.ENTOURER, Traces.lasso, R.string.entourer),
-        Triple(Outil.PINCEAU, Traces.pinceau, R.string.pinceau),
-        Triple(Outil.TEXTE, Traces.texte, R.string.texte), Triple(Outil.MAIN, Traces.main, R.string.main),
-    )
+    val liste = when (e.onglet) {
+        Onglet.PHOTO -> listOf(Triple(Outil.TEXTE, Traces.texte, R.string.texte))
+        Onglet.DESSIN -> emptyList()
+        Onglet.IA -> listOf(
+            Triple(Outil.TOUCHER, Traces.baguette, R.string.toucher), Triple(Outil.ENTOURER, Traces.lasso, R.string.entourer),
+            Triple(Outil.PINCEAU, Traces.pinceau, R.string.pinceau),
+        )
+    } + Triple(Outil.MAIN, Traces.main, R.string.main)
     Column(Modifier.widthIn(min = 84.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        if (e.onglet == Onglet.DESSIN) {
+            val d = e.crayons
+            val ici = e.outil == Outil.DESSIN
+            Bouton(Traces.crayon, stringResource(R.string.dessiner), choisi = ici && !d.gomme && !d.pipette, legende = true) { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = false }
+            Bouton(Traces.gomme, stringResource(R.string.gomme), choisi = ici && d.gomme && !d.pipette, legende = true) { e.outil = Outil.DESSIN; d.gomme = true; d.pipette = false }
+            Bouton(Traces.pipette, stringResource(R.string.pipette), choisi = ici && d.pipette, legende = true) { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = true }
+        }
         for ((o, t, n) in liste) Bouton(t, stringResource(n), choisi = e.outil == o, legende = true) { e.outil = o }
     }
 }
@@ -253,16 +320,25 @@ private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
         Modifier.width(minOf(290, LocalConfiguration.current.screenWidthDp * 100 / (Reglages(LocalContext.current)[Reglages.Taille.INTERFACE]) * 2 / 5).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(10.dp),
     ) {
         essai() // en haut : toujours visible
-        Titre(stringResource(if (e.outil == Outil.TEXTE) R.string.texte_titre else R.string.choix))
+        if (e.onglet == Onglet.DESSIN) {
+            if (e.photo != null) PanneauDessin(e) else Text(stringResource(R.string.aide_page), fontSize = 14.sp)
+            return@Column
+        }
+        if (e.onglet == Onglet.PHOTO) {
+            Titre(stringResource(if (e.outil == Outil.TEXTE) R.string.texte_titre else R.string.photo_titre))
+            Text(stringResource(if (e.outil == Outil.TEXTE) R.string.aide_texte else R.string.aide_main), fontSize = 14.sp)
+            if (e.outil == Outil.TEXTE) PanneauTexte(e) else Text(stringResource(R.string.aide_photo), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+            return@Column
+        }
+        Titre(stringResource(R.string.choix))
         val aide = when (e.outil) {
             Outil.TOUCHER -> R.string.aide_toucher
             Outil.ENTOURER -> R.string.aide_entourer
             Outil.PINCEAU -> R.string.aide_pinceau
-            Outil.TEXTE -> R.string.aide_texte
-            Outil.MAIN -> R.string.aide_main
+            else -> R.string.aide_main
         }
         Text(stringResource(aide), fontSize = 14.sp)
-        if (e.outil == Outil.TEXTE) PanneauTexte(e) else Choix(e, libre)
+        Choix(e, libre)
         Titre(stringResource(R.string.ia))
         Action(Traces.effacer, stringResource(R.string.effacer), stringResource(R.string.effacer_aide), libre && e.aChoix) { e.effacer() }
         for (f in listOf(2, 4)) {

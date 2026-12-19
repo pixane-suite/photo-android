@@ -46,7 +46,7 @@ TEXTES = [  # nom, anglais, français
     ("trop_grand", "This photo is already too large for this upscale.", "Cette photo est déjà trop grande pour cet upscale."),
     ("ia", "ARTIFICIAL INTELLIGENCE", "INTELLIGENCE ARTIFICIELLE"),
     ("choix", "SELECTION", "CHOIX"),
-    ("accueil", "Open a photo to begin", "Ouvrez une photo pour commencer"),
+    ("accueil", "Open a photo or a blank page", "Ouvrez une photo ou une page blanche"),
     ("accueil_aide", "Everything is computed on the tablet: Pixane never sends your photos anywhere.",
      "Tout est calculé sur la tablette : Pixane n'envoie vos photos nulle part."),
     ("pret", "Ready", "Prêt"),
@@ -159,6 +159,43 @@ TEXTES = [  # nom, anglais, français
     ("aucune", "Nothing measured yet.", "Rien de mesuré pour l'instant."),
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
+    ("onglet_photo", "Photo", "Photo"),
+    ("onglet_dessin", "Drawing", "Dessin"),
+    ("onglet_ia", "AI", "IA"),
+    ("photo_titre", "PHOTO", "PHOTO"),
+    ("aide_photo", "“Text” writes on the photo. “Drawing” draws over it. “AI” erases an object or upscales.", "« Texte » écrit sur la photo. « Dessin » dessine par-dessus. « IA » efface un objet ou agrandit."),
+    ("page_blanche", "Blank page", "Page blanche"),
+    ("nouvelle_page", "New page…", "Nouvelle page…"),
+    ("page_paysage", "Landscape", "Paysage"),
+    ("page_portrait", "Portrait", "Portrait"),
+    ("page_carree", "Square", "Carrée"),
+    ("page_a4_debout", "A4 portrait", "A4 debout"),
+    ("page_a4_couchee", "A4 landscape", "A4 couchée"),
+    ("autre_page", "Start a new page?", "Commencer une autre page ?"),
+    ("commencer", "Start", "Commencer"),
+    ("aide_page", "Open a photo or choose a blank page to draw.", "Ouvrez une photo ou choisissez une page blanche pour dessiner."),
+    ("dessiner", "Draw", "Dessiner"),
+    ("gomme", "Eraser", "Gomme"),
+    ("pipette", "Pick colour", "Pipette"),
+    ("opacite", "Opacity", "Opacité"),
+    ("couleur_titre", "COLOUR", "COULEUR"),
+    ("recentes", "Recent", "Récentes"),
+    ("crayons_titre", "PENCILS AND BRUSHES", "CRAYONS ET PINCEAUX"),
+    ("stable", "Steadier line", "Trait plus stable"),
+    ("tout_effacer", "Erase the whole drawing", "Effacer tout le dessin"),
+    ("aide_dessin", "The drawing stays above the photo, which never changes. Pen: press, tilt; its button or its eraser erases. Two fingers: move and zoom.", "Le dessin reste par-dessus la photo, qui ne change jamais. Stylet : appuyez, inclinez ; son bouton ou sa gomme efface. Deux doigts : déplacer et zoomer."),
+    ("aide_pipette", "Touch the image to pick its colour.", "Touchez l'image pour prendre sa couleur."),
+    ("b_crayon", "Pencil", "Crayon"),
+    ("b_stylo", "Pen", "Stylo"),
+    ("b_plume", "Ink pen", "Plume"),
+    ("b_calligraphie", "Calligraphy", "Calligraphie"),
+    ("b_feutre", "Marker", "Feutre"),
+    ("b_surligneur", "Highlighter", "Surligneur"),
+    ("b_fusain", "Charcoal", "Fusain"),
+    ("b_pastel", "Pastel", "Pastel"),
+    ("b_gouache", "Gouache", "Gouache"),
+    ("b_aquarelle", "Watercolour", "Aquarelle"),
+    ("b_aerographe", "Airbrush", "Aérographe"),
 ]
 ICONES = ("ouvrir", "enregistrer", "annuler", "retablir", "ajuster", "baguette", "lasso", "pinceau", "texte", "main", "effacer", "upscale")
 
@@ -206,9 +243,14 @@ def icones():
     sortie.append('    val envoi = "M12 15V4M8 7.8 12 4l4 3.8" to "M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.500"')
     sortie.append('    val tailles = "M3 18.5 8.5 5 14 18.5M5 14h7" to "M18 7v11M15.3 9.7 18 7l2.7 2.7M15.3 15.3 18 18l2.7-2.7"')
     sortie.append('    val montre = "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M9.5 2.5h5" to "M12 8.5V13l3 2"')
+    sortie.append('    val photo = "M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5z M3.5 16.5l5-5 4 4 2.5-2.5 5.5 5" to "M14 9a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z"')
+    sortie.append('    val page = "M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z M13.5 3.5v5h5" to "M12 11.5v6M9 14.5h6"')
+    sortie.append('    val crayon = "M4 20l1.2-4.7L16 4.5a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.700 18.800z M14 6.500l3.500 3.500" to "M12.500 20.500h7.500"')
+    sortie.append('    val gomme = "M7.500 19.500 3.600 15.600a1.500 1.500 0 0 1 0-2.100l9.300-9.300a1.500 1.500 0 0 1 2.100 0l4.900 4.900a1.500 1.500 0 0 1 0 2.100L11.600 19.500z M8.500 8.600l7 7" to "M14.500 20h5.500"')
+    sortie.append('    val pipette = "M4 20l1-4 8-8 3 3-8 8z M11.500 6.500l6 6 M14.500 7l2.300-2.300a1.800 1.800 0 0 1 2.500 2.500L17 9.500" to "M13 20h7"')
     (APP / "kotlin/pixane/app/Traces.kt").write_text("\n".join(sortie + ["}"]) + "\n", encoding="utf-8", newline="\n")
 
 
 textes()
 icones()
-print(len(TEXTES), "textes,", len(ICONES) + 2, "icônes")
+print(len(TEXTES), "textes,", len(ICONES) + 9, "icônes")

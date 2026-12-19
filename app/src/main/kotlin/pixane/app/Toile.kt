@@ -14,13 +14,15 @@ import android.graphics.PorterDuffXfermode
 import android.view.MotionEvent
 import android.view.View
 import pixane.coeur.Point
+import pixane.coeur.Crayon
+import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * La photo, le choix et les gestes. Stylet : l'outil (la pression règle la largeur ; bouton ou gomme = retirer).
- * Doigts : deux pour déplacer et zoomer. Un seul : toucher un objet et placer le texte, toujours ; peindre et entourer,
+ * Doigts : deux pour déplacer et zoomer. Un seul : toucher un objet et placer le texte, toujours ; dessiner, peindre et entourer,
  * tant qu'aucun stylet n'a servi, ensuite il déplace (la paume ne peint donc jamais).
  */
 @SuppressLint("ViewConstructor")
@@ -57,9 +59,15 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private var departX = 0f
     private var departY = 0f
     private var bouge = false
+    private var crayon: Crayon? = null
+    private var feuille: Dessin? = null // là où le trait en cours se dessine
+    private var prend = false // pipette en cours
+    private var graine = 0
+    private val plein = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tour = Path()
     private val points = ArrayList<FloatArray>()
     private var survol: FloatArray? = null // stylet au-dessus de l'écran, sans le toucher
+    private var gommeSurvol = false
     private var avantPeinture: ByteArray? = null
     private var deplace = false
     private var fx = 0f
@@ -97,8 +105,16 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         m.setScale(b.width * zoom / v.width, b.height * zoom / v.height)
         m.postTranslate(dx, dy)
         c.drawBitmap(v, m, lisse)
+        if (!voirAvant && (crayon != null || e.aDessin)) {
+            c.save()
+            c.translate(dx, dy)
+            c.scale(zoom, zoom)
+            c.clipRect(0, 0, b.width, b.height)
+            e.dessin.dessiner(c, lisse)
+            c.restore()
+        }
         val k = e.choix
-        if (k != null && !voirAvant && (e.aChoix || avantPeinture != null)) {
+        if (k != null && !voirAvant && e.onglet == Onglet.IA && (e.aChoix || avantPeinture != null)) {
             voile.color = accent
             voile.alpha = 130
             m.setScale(b.width * zoom / k.width, b.height * zoom / k.height)
@@ -116,11 +132,26 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             c.drawRect(dx + r.left * zoom, dy + r.top * zoom, dx + r.right * zoom, dy + r.bottom * zoom, trait)
         }
         if (!tour.isEmpty) { trait.color = accent; c.drawPath(tour, trait) }
-        survol?.let { c.drawCircle(it[0], it[1], if (e.outil == Outil.PINCEAU) e.taille * dp / 2 else 5 * dp, rond) }
+        if (prend) {
+            // la couleur prise, au-dessus du doigt ou de la pointe
+            plein.color = e.crayons.couleur or (0xFF shl 24)
+            c.drawCircle(px, py - 60 * dp, 28 * dp, plein)
+            c.drawCircle(px, py - 60 * dp, 28 * dp, rond)
+            c.drawCircle(px, py, 4 * dp, rond)
+        }
+        survol?.let {
+            val r = when {
+                e.outil == Outil.PINCEAU -> e.taille * dp / 2
+                e.outil == Outil.DESSIN && !e.crayons.pipette -> max(2 * dp, e.crayons.points(e.dessin, e.crayons.gomme || gommeSurvol) * zoom / 2)
+                else -> 5 * dp
+            }
+            c.drawCircle(it[0], it[1], r, rond)
+        }
     }
 
     override fun onHoverEvent(ev: MotionEvent): Boolean {
         val fini = ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT || ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+        gommeSurvol = ev.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
         survol = if (fini) null else floatArrayOf(ev.x, ev.y)
         invalidate()
         return true
@@ -162,6 +193,14 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 if (k >= 0 && e.outil == Outil.TOUCHER && !stylet(ev.getToolType(k))) {
                     // un doigt qui glisse avec l'outil Toucher : déplacer la photo
                     if (hypot(ev.getX(k) - departX, ev.getY(k) - departY) > 10 * dp) { lacher(false); commencerDeplacement(ev, -1) }
+                } else if (k >= 0 && (crayon != null || prend)) {
+                    for (n in 0 until ev.historySize) dessiner(
+                        ev.getHistoricalX(k, n), ev.getHistoricalY(k, n), ev.getHistoricalPressure(k, n), ev.getToolType(k),
+                        ev.getHistoricalAxisValue(MotionEvent.AXIS_TILT, k, n), ev.getHistoricalAxisValue(MotionEvent.AXIS_ORIENTATION, k, n),
+                    )
+                    dessiner(ev, k)
+                    crayon?.rafraichir() // une seule fois pour toutes les mesures reçues
+                    invalidate()
                 } else if (k >= 0) {
                     for (n in 0 until ev.historySize)
                         suivre(ev.getHistoricalX(k, n), ev.getHistoricalY(k, n), ev.getHistoricalPressure(k, n), ev.getToolType(k))
@@ -226,11 +265,39 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         bouge = false
         largeur = 0f
         when (e.outil) {
+            Outil.DESSIN -> {
+                val efface = e.crayons.gomme || t == MotionEvent.TOOL_TYPE_ERASER || bouton
+                if (e.crayons.pipette) prend = true
+                else { feuille = e.dessin; crayon = e.crayons.crayon(e.dessin, efface, ++graine); e.enTrait = true }
+                dessiner(ev, i)
+                crayon?.rafraichir()
+            }
             Outil.PINCEAU -> { avantPeinture = e.choix!!.octets(); suivre(px, py, ev.getPressure(i), t) }
             Outil.ENTOURER -> { tour.reset(); tour.moveTo(px, py); points.clear(); points.add(versPhoto(px, py)) }
             else -> {}
         }
         invalidate()
+    }
+
+    private fun dessiner(ev: MotionEvent, k: Int) =
+        dessiner(ev.getX(k), ev.getY(k), ev.getPressure(k), ev.getToolType(k), ev.getAxisValue(MotionEvent.AXIS_TILT, k), ev.getAxisValue(MotionEvent.AXIS_ORIENTATION, k))
+
+    /** Une mesure du stylet ; un doigt ou une souris n'ont pas de vraie pression. */
+    private fun dessiner(x: Float, y: Float, pression: Float, t: Int, penche: Float, sens: Float) {
+        px = x; py = y
+        val p = versPhoto(x, y)
+        val s = crayon
+        if (s != null) {
+            // tenu normalement (moins de 35° de la verticale) : droit ; presque couché (75°) : à plat
+            val incline = if (stylet(t)) ((penche * 180 / PI.toFloat() - 35) / 40).coerceIn(0f, 1f) else 0f
+            s.point(p[0], p[1], if (stylet(t)) pression else 0.6f, incline, sens - PI.toFloat() / 2)
+        } else if (p[0] >= 0 && p[1] >= 0 && p[0] < e.dessin.l && p[1] < e.dessin.h) {
+            val ix = p[0].toInt(); val iy = p[1].toInt()
+            val d = e.dessin.lire(ix, iy, 1, 1)[0]; val f = e.photo!!.getPixel(ix, iy)
+            val a = d ushr 24
+            fun mel(n: Int) = (((d shr n and 255) * a + (f shr n and 255) * (255 - a) + 127) / 255) shl n
+            e.crayons.couleur = mel(16) or mel(8) or mel(0)
+        }
     }
 
     private fun suivre(x: Float, y: Float, pression: Float, t: Int) {
@@ -256,6 +323,17 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     private fun lacher(bon: Boolean) {
         actif = -1
+        val s = crayon
+        if (s != null || prend) { // même si l'on a changé d'outil entre-temps
+            crayon = null
+            e.enTrait = false
+            if (s == null) { if (bon) e.crayons.pipette = false }
+            else if (bon) e.traitFini(feuille!!, s.finir())
+            else s.renoncer()
+            prend = false
+            invalidate()
+            return
+        }
         val b = e.photo!!
         val k = e.choix!!
         when (e.outil) {
@@ -277,7 +355,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 if (p[0] in 0f..b.width.toFloat() && p[1] in 0f..b.height.toFloat())
                     e.texteMis = t?.copy(x = p[0], y = p[1]) ?: TexteMis("", p[0], p[1], max(b.width, b.height) / 16f)
             }
-            Outil.MAIN -> {}
+            Outil.DESSIN, Outil.MAIN -> {}
         }
         invalidate()
     }

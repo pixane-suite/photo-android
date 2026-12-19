@@ -3,7 +3,6 @@ package pixane.app
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -26,10 +25,15 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 
-enum class Outil { TOUCHER, ENTOURER, PINCEAU, TEXTE, MAIN }
+/** Les trois parties de l'application, sur la même image ; chacune retrouve son dernier outil. */
+enum class Onglet { PHOTO, DESSIN, IA }
 
-/** Un pas de l'historique : l'appliquer rend le pas inverse. */
-private class Pas(val change: Boolean, val faire: () -> Pas)
+enum class Outil(val onglet: Onglet?) {
+    TOUCHER(Onglet.IA), ENTOURER(Onglet.IA), PINCEAU(Onglet.IA), DESSIN(Onglet.DESSIN), TEXTE(Onglet.PHOTO), MAIN(null) // la main est partout
+}
+
+/** Un pas de l'historique : l'appliquer rend le pas inverse. change : la photo change ; poids : mémoire Java prise, en octets. */
+private class Pas(val change: Boolean, val poids: Long = 0, val modifie: Boolean = change, val faire: () -> Pas)
 
 /**
  * Tout ce que fait l'application, sans rien de l'écran : les boutons, la toile et plus tard un assistant IA appellent
@@ -47,12 +51,28 @@ class Etat(private val c: Context) {
     var photo by mutableStateOf<Bitmap?>(null); private set
     var origine: Bitmap? = null; private set
     var choix: Bitmap? = null; private set
+    var dessin = Dessin(1, 1); private set // par-dessus la photo, sans jamais la changer
+    var aDessin by mutableStateOf(false); private set
+    var enTrait = false // un trait est en cours : Annuler attend
+    val crayons = ReglagesDessin(c)
+    private var page = false // page blanche : rien à regarder pour l'IA
     var version by mutableIntStateOf(0); private set // la photo ou le choix a changé : redessiner
     var aChoix by mutableStateOf(false); private set
-    private var outilActuel by mutableStateOf(Outil.TOUCHER)
+    private var outilActuel by mutableStateOf(Outil.MAIN)
+    private var ongletActuel by mutableStateOf(Onglet.PHOTO)
+    private val derniers = mutableMapOf(Onglet.PHOTO to Outil.MAIN, Onglet.DESSIN to Outil.DESSIN, Onglet.IA to Outil.TOUCHER)
+    var onglet: Onglet
+        get() = ongletActuel
+        set(v) {
+            if (v == ongletActuel) return
+            poserTexte()
+            ongletActuel = v
+            outilActuel = derniers[v]!!
+            if (v == Onglet.IA && photo != null && !page && !ia.pret) lancer(R.string.regarde) { regarder(); null }
+        }
     var outil: Outil
         get() = outilActuel
-        set(v) { if (v != Outil.TEXTE && v != Outil.MAIN) poserTexte(); outilActuel = v }
+        set(v) { if (v != Outil.TEXTE && v != Outil.MAIN) poserTexte(); v.onglet?.let { onglet = it }; outilActuel = v; derniers[onglet] = v }
     var texteMis by mutableStateOf<TexteMis?>(null) // texte pas encore posé : se modifie et se déplace
     var retirer by mutableStateOf(false)
     var taille by mutableFloatStateOf(48f) // pinceau, en dp à l'écran
@@ -70,11 +90,15 @@ class Etat(private val c: Context) {
     var recue by mutableStateOf<Uri?>(null) // photo reçue d'une autre application alors que celle-ci est modifiée : demander
     @Volatile private var stop = false
 
+    private val reserve = minOf(Runtime.getRuntime().maxMemory() / 3, 160_000_000L)
     private val avant = ArrayDeque<Pas>()
     private val apres = ArrayDeque<Pas>()
 
     fun texte(id: Int, vararg a: Any): String = c.getString(id, *a)
     fun mesures() = ia.durees.entries.joinToString("\n") { "${it.key} : ${it.value} ms" }
+
+    /** Ce que l'on voit : la photo avec son dessin. Sans dessin, la photo elle-même. */
+    fun image(): Bitmap = photo!!.let { if (dessin.vide()) it else dessin.surPhoto(it) }
 
     private fun lancer(quoi: Int, travail: () -> String?) {
         if (occupe != null) return
@@ -132,7 +156,16 @@ class Etat(private val c: Context) {
     // ---------- actions
 
     fun ouvrir(uri: Uri) = lancer(R.string.ouverture) {
-        val b = ouvrirPhoto(c, uri, pointsMax)
+        commencer(ouvrirPhoto(c, uri, pointsMax), false)
+        null
+    }
+
+    fun nouvellePage(l: Int, h: Int) = lancer(R.string.nouvelle_page) {
+        commencer(Bitmap.createBitmap(l, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }, true)
+        null
+    }
+
+    private fun commencer(b: Bitmap, blanche: Boolean) {
         val copie = b.copy(Bitmap.Config.ARGB_8888, false)
         val (l, h) = Masque.taille(b.width, b.height)
         val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
@@ -141,10 +174,12 @@ class Etat(private val c: Context) {
             avant.clear(); apres.clear(); historique()
             texteMis = null
             photo = b; origine = copie; choix = m; aChoix = false; modifie = false
+            mettreDessin(Dessin(b.width, b.height))
+            page = blanche
+            onglet = if (blanche) Onglet.DESSIN else Onglet.PHOTO // l'IA ne regarde la photo que si l'on va dans son onglet
+            if (blanche) outil = Outil.DESSIN
             ajuster++; version++
         }
-        regarder()
-        null
     }
 
     /** Choisit l'objet montré : un point, ou les deux coins d'un cadre avec le tour dessiné. */
@@ -207,18 +242,18 @@ class Etat(private val c: Context) {
     fun agrandir(f: Int) = lancer(R.string.agrandit) {
         preparer()
         dire(R.string.agrandit)
-        val b = photo!!
+        val b = image() // le dessin est agrandi avec la photo, et n'en est plus séparé ensuite
         val g = Bitmap.createBitmap(b.width * f, b.height * f, Bitmap.Config.ARGB_8888)
         ia.agrandir(ImageBitmap(b), f, ImageBitmap(g)) { p -> ecran.post { avance = p }; !stop }
         val (l, h) = Masque.taille(g.width, g.height)
         val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
         ia.oublier()
-        surEcran { garder(pasEntier(b, choix!!, aChoix)); photo = g; choix = m; aChoix = false; modifie = true; ajuster++ }
+        surEcran { garder(pasEntier(photo!!, choix!!, aChoix, dessin)); photo = g; choix = m; aChoix = false; mettreDessin(Dessin(g.width, g.height)); modifie = true; ajuster++ }
         null
     }
 
     fun preparerEnvoi() = lancer(R.string.prepare_envoi) {
-        val p = preparerEnvoi(c, photo!!)
+        val p = preparerEnvoi(c, image())
         ecran.post { envoi = p }
         null
     }
@@ -226,7 +261,7 @@ class Etat(private val c: Context) {
     /** Envoie la copie confirmée par l'utilisateur ; avec un choix, seul cet endroit de la photo change. */
     fun demanderGoogle(envoi: Envoi) = lancer(R.string.google_attend) {
         val cle = CleGoogle(c).lire() ?: throw ErreurService(R.string.cle_illisible)
-        val b = photo!!
+        val b = image()
         val m = choix!!
         val v = m.octets()
         ecran.post { arretable = true }
@@ -236,13 +271,18 @@ class Etat(private val c: Context) {
             val dessous = Bitmap.createBitmap(b, k.x, k.y, k.l, k.h)
             surEcran {
                 ImageBitmap(b).ecrire(k.x, k.y, k.l, k.h, ImageBitmap(neuf).lire(0, 0, k.l, k.h))
-                garder(pasMorceaux(listOf(k to dessous), v)); mettreChoix(ByteArray(v.size)); modifie = true
+                if (b === photo) garder(pasMorceaux(listOf(k to dessous), v))
+                else {
+                    garder(pasEntier(photo!!, m, aChoix, dessin))
+                    photo = b; choix = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ALPHA_8); mettreDessin(Dessin(b.width, b.height))
+                }
+                mettreChoix(ByteArray(v.size)); modifie = true
             }
         } else {
             val n = g.copy(Bitmap.Config.ARGB_8888, true)
             val (l, h) = Masque.taille(n.width, n.height)
             val vide = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
-            surEcran { garder(pasEntier(b, m, aChoix)); photo = n; choix = vide; aChoix = false; modifie = true; ajuster++ }
+            surEcran { garder(pasEntier(photo!!, m, aChoix, dessin)); photo = n; choix = vide; aChoix = false; mettreDessin(Dessin(n.width, n.height)); modifie = true; ajuster++ }
         }
         ia.oublier()
         null
@@ -250,12 +290,12 @@ class Etat(private val c: Context) {
 
     fun enregistrer(png: Boolean) = lancer(R.string.enregistre) {
         val nom = "Pixane_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
-        enregistrerPhoto(c, photo!!, nom, png)
+        enregistrerPhoto(c, image(), nom, png)
         ecran.post { modifie = false }
         texte(R.string.enregistree)
     }
 
-    /** Dessine le texte en cours dans la photo (un pas d'Annuler). */
+    /** Dessine le texte en cours par-dessus la photo, avec le dessin (un pas d'Annuler). */
     fun poserTexte() {
         val t = texteMis ?: return
         val b = photo
@@ -265,14 +305,17 @@ class Etat(private val c: Context) {
         val x0 = r.left.toInt().coerceIn(0, b.width); val x1 = (r.right + 1).toInt().coerceIn(0, b.width)
         val y0 = r.top.toInt().coerceIn(0, b.height); val y1 = (r.bottom + 1).toInt().coerceIn(0, b.height)
         if (x1 <= x0 || y1 <= y0) return
-        val k = Cadre(x0, y0, x1 - x0, y1 - y0)
-        val dessous = Bitmap.createBitmap(ImageBitmap(b).lire(k.x, k.y, k.l, k.h), k.l, k.h, Bitmap.Config.ARGB_8888)
-        t.dessiner(Canvas(b).apply { clipRect(x0, y0, x1, y1) })
-        garder(pasMorceaux(listOf(k to dessous), choix!!.octets()))
-        modifie = true
-        calcul.execute { ia.oublier() }
-        version++
+        garder(pasCarreaux(dessin.peindre(x0, y0, x1 - x0, y1 - y0) { t.dessiner(it) }))
+        dessine()
     }
+
+    /** Un trait vient d'être fini : ce qu'il y avait dessous, pour Annuler. */
+    fun traitFini(d: Dessin, avant: List<Pair<Cadre, IntArray>>) { if (d === dessin && avant.isNotEmpty()) { garder(pasTrait(avant)); dessine() } }
+
+    fun effacerDessin() { if (occupe == null && aDessin && !enTrait) { garder(pasCarreaux(dessin.toutEffacer())); dessine() } }
+
+    private fun dessine() { aDessin = !dessin.vide(); modifie = true; version++ }
+    private fun mettreDessin(d: Dessin) { dessin = d; aDessin = !d.vide() }
 
     fun annuler() { if (texteMis != null) texteMis = null else deplacer(avant, apres) }
     fun retablir() = deplacer(apres, avant)
@@ -280,10 +323,11 @@ class Etat(private val c: Context) {
     // ---------- historique
 
     private fun deplacer(de: ArrayDeque<Pas>, vers: ArrayDeque<Pas>) {
-        if (occupe != null || de.isEmpty()) return
+        if (occupe != null || enTrait || de.isEmpty()) return
         val p = de.removeLast()
         vers.addLast(p.faire())
-        if (p.change) { modifie = true; calcul.execute { ia.oublier() } }
+        if (p.modifie) modifie = true
+        if (p.change) calcul.execute { ia.oublier() }
         historique()
         version++
     }
@@ -291,7 +335,8 @@ class Etat(private val c: Context) {
     private fun garder(p: Pas) {
         avant.addLast(p)
         apres.clear()
-        while (avant.size > 30) avant.removeFirst()
+        // beaucoup de traits, mais pas toute la mémoire ; au plus 30 pas qui gardent des images
+        while (avant.size > 1 && (avant.size > 200 || avant.sumOf { it.poids } > reserve || avant.count { it.poids == 0L } > 30)) avant.removeFirst()
         historique()
     }
 
@@ -305,7 +350,7 @@ class Etat(private val c: Context) {
 
     private fun mettreChoix(v: ByteArray) { choix!!.mettre(v); aChoix = v.any { it.toInt() != 0 }; version++ }
 
-    private fun pasChoix(v: ByteArray): Pas = Pas(false) { val ici = choix!!.octets(); mettreChoix(v); pasChoix(ici) }
+    private fun pasChoix(v: ByteArray): Pas = Pas(false, v.size.toLong()) { val ici = choix!!.octets(); mettreChoix(v); pasChoix(ici) }
 
     private fun pasMorceaux(m: List<Pair<Cadre, Bitmap>>, v: ByteArray): Pas = Pas(true) {
         val b = ImageBitmap(photo!!)
@@ -319,9 +364,18 @@ class Etat(private val c: Context) {
         pasMorceaux(inverse, ici)
     }
 
-    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean): Pas = Pas(true) {
-        val inverse = pasEntier(photo!!, choix!!, aChoix)
-        photo = b; choix = m; aChoix = a; ajuster++
+    private fun pasTrait(t: List<Pair<Cadre, IntArray>>): Pas = Pas(false, t.sumOf { it.second.size * 4L }, true) {
+        val ici = t.map { (k, _) -> k to dessin.lire(k.x, k.y, k.l, k.h) }
+        for ((k, p) in t) dessin.ecrire(k.x, k.y, k.l, k.h, p)
+        aDessin = !dessin.vide()
+        pasTrait(ici)
+    }
+
+    private fun pasCarreaux(m: Map<Int, Bitmap?>): Pas = Pas(false, modifie = true) { val ici = dessin.remettre(m); aDessin = !dessin.vide(); pasCarreaux(ici) }
+
+    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, d: Dessin): Pas = Pas(true) {
+        val inverse = pasEntier(photo!!, choix!!, aChoix, dessin)
+        photo = b; choix = m; aChoix = a; mettreDessin(d); ajuster++
         inverse
     }
 
