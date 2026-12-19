@@ -1,0 +1,263 @@
+package pixane.app
+
+import android.app.ActivityManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import pixane.coeur.Cadre
+import pixane.coeur.Ia
+import pixane.coeur.Interrompu
+import pixane.coeur.Masque
+import pixane.coeur.Point
+import pixane.coeur.elargir
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+
+enum class Outil { TOUCHER, ENTOURER, PINCEAU, MAIN }
+
+/** Un pas de l'historique : l'appliquer rend le pas inverse. */
+private class Pas(val change: Boolean, val faire: () -> Pas)
+
+/**
+ * Tout ce que fait l'application, sans rien de l'écran : les boutons, la toile et plus tard un assistant IA appellent
+ * les mêmes actions. Les calculs passent un par un sur un seul fil ; l'écran reste libre.
+ */
+class Etat(private val c: Context) {
+    private val ecran = Handler(Looper.getMainLooper())
+    private val calcul = Executors.newSingleThreadExecutor { Thread(it, "calcul") }
+    private val memoire = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
+    private val econome = memoire <= 5_500_000_000L
+    private val pointsMax = if (econome) 12_000_000 else 24_000_000
+    private val ia = Ia(File(c.filesDir, "modeles"), Runtime.getRuntime().availableProcessors().coerceIn(2, 4), econome)
+
+    var photo by mutableStateOf<Bitmap?>(null); private set
+    var origine: Bitmap? = null; private set
+    var choix: Bitmap? = null; private set
+    var version by mutableIntStateOf(0); private set // la photo ou le choix a changé : redessiner
+    var aChoix by mutableStateOf(false); private set
+    var outil by mutableStateOf(Outil.TOUCHER)
+    var retirer by mutableStateOf(false)
+    var taille by mutableFloatStateOf(48f) // pinceau, en dp à l'écran
+    var occupe by mutableStateOf<String?>(null); private set
+    var avance by mutableFloatStateOf(-1f); private set
+    var message by mutableStateOf(""); private set
+    var echec = false; private set // la dernière action a échoué
+    var modifie by mutableStateOf(false); private set
+    var peutAnnuler by mutableStateOf(false); private set
+    var peutRetablir by mutableStateOf(false); private set
+    var ajuster by mutableIntStateOf(0) // demande « toute la photo »
+    @Volatile private var stop = false
+
+    private val avant = ArrayDeque<Pas>()
+    private val apres = ArrayDeque<Pas>()
+
+    fun texte(id: Int, vararg a: Any): String = c.getString(id, *a)
+    fun mesures() = ia.durees.entries.joinToString("\n") { "${it.key} : ${it.value} ms" }
+
+    private fun lancer(quoi: Int, travail: () -> String?) {
+        if (occupe != null) return
+        occupe = texte(quoi)
+        avance = -1f
+        stop = false
+        calcul.execute {
+            val t0 = System.nanoTime()
+            var rate = false
+            val m = try {
+                travail() ?: "${texte(R.string.pret)} (%.1f s)".format((System.nanoTime() - t0) / 1e9)
+            } catch (_: Interrompu) {
+                texte(R.string.pret)
+            } catch (e: OutOfMemoryError) {
+                Log.e("Pixane", "calcul", e); rate = true
+                texte(R.string.memoire)
+            } catch (e: Throwable) {
+                Log.e("Pixane", "calcul", e); rate = true
+                texte(R.string.erreur, e.message ?: e.javaClass.simpleName)
+            }
+            ecran.post { occupe = null; message = m; echec = rate; version++ }
+        }
+    }
+
+    private fun dire(quoi: Int) = ecran.post { if (occupe != null) occupe = texte(quoi) }
+
+    fun arreter() { stop = true }
+
+    /** Les modèles livrés avec l'application, copiés une fois là où le moteur IA peut les lire. */
+    private fun preparer() {
+        val d = File(c.filesDir, "modeles")
+        d.mkdirs()
+        for (n in listOf("suivi-vision", "suivi-decodeur", "lama-pixane", "agrandir-x4")) {
+            val f = File(d, "$n.onnx")
+            if (f.length() == c.assets.openFd("$n.onnx").use { it.length }) continue
+            dire(R.string.prepare)
+            val part = File(d, "$n.part")
+            c.assets.open("$n.onnx").use { e -> part.outputStream().use { e.copyTo(it, 1 shl 20) } }
+            check(part.renameTo(f)) { n }
+        }
+    }
+
+    private fun regarder() {
+        if (ia.pret) return
+        preparer()
+        dire(R.string.regarde)
+        ia.regarder(ImageBitmap(photo!!))
+    }
+
+    // ---------- actions
+
+    fun ouvrir(uri: Uri) = lancer(R.string.ouverture) {
+        val b = ouvrirPhoto(c, uri, pointsMax)
+        val copie = b.copy(Bitmap.Config.ARGB_8888, false)
+        val (l, h) = Masque.taille(b.width, b.height)
+        val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
+        ia.oublier()
+        surEcran {
+            avant.clear(); apres.clear(); historique()
+            photo = b; origine = copie; choix = m; aChoix = false; modifie = false
+            ajuster++; version++
+        }
+        regarder()
+        null
+    }
+
+    /** Choisit l'objet montré : un point, ou les deux coins d'un cadre avec le tour dessiné. */
+    fun choisir(points: List<Point>, enlever: Boolean, tour: Masque? = null) = lancer(R.string.cherche) {
+        val m = choix!!
+        regarder()
+        dire(R.string.cherche)
+        var trouve = ia.choisir(points, m.width, m.height)
+        if (tour != null) {
+            // l'IA a-t-elle trouvé ce qui est entouré ? Sinon, le tour dessiné lui-même
+            val large = tour.elargir(maxOf(m.width, m.height) / 100)
+            var dans = 0
+            trouve?.let { t ->
+                for (i in t.v.indices) if (t.v[i].toInt() != 0) { if (large.v[i].toInt() == 0) t.v[i] = 0 else dans++ }
+            }
+            if (dans < tour.v.count { it.toInt() != 0 } / 8) trouve = tour
+        }
+        val t = trouve
+        if (t == null) texte(R.string.rien)
+        else {
+            surEcran {
+                val v = m.octets()
+                garderChoix(v.copyOf())
+                for (i in v.indices) if (t.v[i].toInt() != 0) v[i] = if (enlever) 0 else -1
+                mettreChoix(v)
+            }
+            null
+        }
+    }
+
+    fun vider() {
+        if (occupe != null || !aChoix) return
+        val m = choix!!
+        garderChoix()
+        mettreChoix(ByteArray(m.width * m.height))
+    }
+
+    fun effacer() = lancer(R.string.efface) {
+        preparer()
+        dire(R.string.efface)
+        val m = choix!!
+        val v = m.octets()
+        val morceaux = ArrayList<Pair<Cadre, Bitmap>>()
+        try {
+            ia.effacer(
+                ImageBitmap(photo!!), Masque(m.width, m.height, v.copyOf()),
+                { k, px -> morceaux.add(k to Bitmap.createBitmap(px, k.l, k.h, Bitmap.Config.ARGB_8888)) },
+            ) { !stop }
+        } finally {
+            if (morceaux.isNotEmpty()) {
+                ia.oublier() // la photo a changé
+                surEcran { garder(pasMorceaux(morceaux, v)); mettreChoix(ByteArray(v.size)); modifie = true }
+            }
+        }
+        null
+    }
+
+    fun peutAgrandir(f: Int) = photo?.let { it.width.toLong() * it.height * f * f <= pointsMax } ?: false
+
+    fun agrandir(f: Int) = lancer(R.string.agrandit) {
+        preparer()
+        dire(R.string.agrandit)
+        val b = photo!!
+        val g = Bitmap.createBitmap(b.width * f, b.height * f, Bitmap.Config.ARGB_8888)
+        ia.agrandir(ImageBitmap(b), f, ImageBitmap(g)) { p -> ecran.post { avance = p }; !stop }
+        val (l, h) = Masque.taille(g.width, g.height)
+        val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
+        ia.oublier()
+        surEcran { garder(pasEntier(b, choix!!, aChoix)); photo = g; choix = m; aChoix = false; modifie = true; ajuster++ }
+        null
+    }
+
+    fun enregistrer(png: Boolean) = lancer(R.string.enregistre) {
+        val nom = "Pixane_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+        enregistrerPhoto(c, photo!!, nom, png)
+        ecran.post { modifie = false }
+        texte(R.string.enregistree)
+    }
+
+    fun annuler() = deplacer(avant, apres)
+    fun retablir() = deplacer(apres, avant)
+
+    // ---------- historique
+
+    private fun deplacer(de: ArrayDeque<Pas>, vers: ArrayDeque<Pas>) {
+        if (occupe != null || de.isEmpty()) return
+        val p = de.removeLast()
+        vers.addLast(p.faire())
+        if (p.change) { modifie = true; calcul.execute { ia.oublier() } }
+        historique()
+        version++
+    }
+
+    private fun garder(p: Pas) {
+        avant.addLast(p)
+        apres.clear()
+        while (avant.size > 30) avant.removeFirst()
+        historique()
+    }
+
+    private fun historique() { peutAnnuler = avant.isNotEmpty(); peutRetablir = apres.isNotEmpty() }
+
+    /** Garde le choix d'avant un changement (celui donné, ou celui du moment). */
+    fun garderChoix(v: ByteArray = choix!!.octets()) = garder(pasChoix(v))
+
+    /** Le pinceau vient de peindre directement sur le choix. */
+    fun choixPeint() { aChoix = !choix!!.masque().vide(); version++ }
+
+    private fun mettreChoix(v: ByteArray) { choix!!.mettre(v); aChoix = v.any { it.toInt() != 0 }; version++ }
+
+    private fun pasChoix(v: ByteArray): Pas = Pas(false) { val ici = choix!!.octets(); mettreChoix(v); pasChoix(ici) }
+
+    private fun pasMorceaux(m: List<Pair<Cadre, Bitmap>>, v: ByteArray): Pas = Pas(true) {
+        val b = ImageBitmap(photo!!)
+        val inverse = ArrayList<Pair<Cadre, Bitmap>>()
+        for ((k, p) in m.asReversed()) {
+            inverse.add(k to Bitmap.createBitmap(b.lire(k.x, k.y, k.l, k.h), k.l, k.h, Bitmap.Config.ARGB_8888))
+            b.ecrire(k.x, k.y, k.l, k.h, ImageBitmap(p).lire(0, 0, k.l, k.h))
+        }
+        val ici = choix!!.octets()
+        mettreChoix(v)
+        pasMorceaux(inverse, ici)
+    }
+
+    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean): Pas = Pas(true) {
+        val inverse = pasEntier(photo!!, choix!!, aChoix)
+        photo = b; choix = m; aChoix = a; ajuster++
+        inverse
+    }
+
+    private fun surEcran(f: () -> Unit) { val t = FutureTask(f, Unit); ecran.post(t); t.get() }
+}

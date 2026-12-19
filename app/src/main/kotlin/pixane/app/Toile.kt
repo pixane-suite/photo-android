@@ -1,0 +1,277 @@
+package pixane.app
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.view.MotionEvent
+import android.view.View
+import pixane.coeur.Point
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * La photo, le choix et les gestes. Stylet : l'outil (la pression règle la largeur ; bouton ou gomme = retirer).
+ * Doigts : deux pour déplacer et zoomer ; un seul tient l'outil tant qu'aucun stylet n'a servi, ensuite il déplace
+ * (la paume ne peint donc jamais).
+ */
+@SuppressLint("ViewConstructor")
+class Toile(c: Context, private val e: Etat) : View(c) {
+    private val dp = resources.displayMetrics.density
+    private var zoom = 1f
+    private var dx = 0f
+    private var dy = 0f
+    private var mini = 1f
+    private var ajusteVu = -1
+    private var lv = 0
+    private var hv = 0
+    var accent = Color.WHITE
+    var voirAvant = false
+        set(v) { field = v; invalidate() }
+
+    private val lisse = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val voile = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val trait = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2 * dp; pathEffect = DashPathEffect(floatArrayOf(8 * dp, 5 * dp), 0f)
+    }
+    private val rond = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = Color.WHITE; setShadowLayer(2 * dp, 0f, 0f, Color.BLACK)
+    }
+    private val peint = Paint().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.BLACK }
+    private val m = Matrix()
+
+    private var styletVu = false
+    private var actif = -1 // le pointeur qui tient l'outil
+    private var enlever = false
+    private var px = 0f
+    private var py = 0f
+    private var largeur = 0f
+    private var departX = 0f
+    private var departY = 0f
+    private var bouge = false
+    private val tour = Path()
+    private val points = ArrayList<FloatArray>()
+    private var survol: FloatArray? = null // stylet au-dessus de l'écran, sans le toucher
+    private var avantPeinture: ByteArray? = null
+    private var deplace = false
+    private var fx = 0f
+    private var fy = 0f
+    private var ecart = 0f
+    private var nb = 0
+
+    private fun versPhoto(x: Float, y: Float) = floatArrayOf((x - dx) / zoom, (y - dy) / zoom)
+
+    /** Où se trouve à l'écran un point de la photo (0 à 1) : pour le banc d'essai. */
+    fun versEcran(x: Float, y: Float) = e.photo!!.let { floatArrayOf(dx + x * it.width * zoom, dy + y * it.height * zoom) }
+
+    private fun toute() {
+        val b = e.photo ?: return
+        val marge = 24 * dp
+        mini = min((width - 2 * marge) / b.width, (height - 2 * marge) / b.height)
+        zoom = mini
+        dx = (width - b.width * zoom) / 2
+        dy = (height - b.height * zoom) / 2
+    }
+
+    /** La photo ne peut pas sortir entièrement de l'écran. */
+    private fun retenir() {
+        val b = e.photo ?: return
+        val bord = 80 * dp
+        dx = dx.coerceIn(bord - b.width * zoom, max(bord - b.width * zoom, width - bord))
+        dy = dy.coerceIn(bord - b.height * zoom, max(bord - b.height * zoom, height - bord))
+    }
+
+    override fun onDraw(c: Canvas) {
+        val b = e.photo ?: return
+        if (ajusteVu != e.ajuster || lv != width || hv != height) { ajusteVu = e.ajuster; lv = width; hv = height; toute() }
+        val v = if (voirAvant) e.origine ?: b else b
+        lisse.isFilterBitmap = zoom < 4 // très près : voir les vrais points
+        m.setScale(b.width * zoom / v.width, b.height * zoom / v.height)
+        m.postTranslate(dx, dy)
+        c.drawBitmap(v, m, lisse)
+        val k = e.choix
+        if (k != null && !voirAvant && (e.aChoix || avantPeinture != null)) {
+            voile.color = accent
+            voile.alpha = 130
+            m.setScale(b.width * zoom / k.width, b.height * zoom / k.height)
+            m.postTranslate(dx, dy)
+            c.drawBitmap(k, m, voile)
+        }
+        if (!tour.isEmpty) { trait.color = accent; c.drawPath(tour, trait) }
+        survol?.let { c.drawCircle(it[0], it[1], if (e.outil == Outil.PINCEAU) e.taille * dp / 2 else 5 * dp, rond) }
+    }
+
+    override fun onHoverEvent(ev: MotionEvent): Boolean {
+        val fini = ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT || ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+        survol = if (fini) null else floatArrayOf(ev.x, ev.y)
+        invalidate()
+        return true
+    }
+
+    private fun stylet(t: Int) = t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (e.photo == null) return false
+        // certains stylets, bouton appuyé, envoient leurs propres numéros d'action
+        val action = when (ev.actionMasked) {
+            211 -> MotionEvent.ACTION_DOWN
+            212 -> MotionEvent.ACTION_UP
+            213 -> MotionEvent.ACTION_MOVE
+            else -> ev.actionMasked
+        }
+        val i = ev.actionIndex
+        when (action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val t = ev.getToolType(i)
+                val tient = ev.findPointerIndex(actif)
+                if (stylet(t)) {
+                    styletVu = true
+                    if (actif >= 0) lacher(false)
+                    deplace = false
+                    prendre(ev, i, t)
+                } else if (tient >= 0 && stylet(ev.getToolType(tient))) {
+                    // la paume pendant que le stylet travaille : ignorée
+                } else if (action == MotionEvent.ACTION_DOWN && (t == MotionEvent.TOOL_TYPE_MOUSE || !styletVu)) {
+                    prendre(ev, i, t)
+                } else {
+                    if (actif >= 0) lacher(false) // un deuxième doigt : c'était pour zoomer
+                    commencerDeplacement(ev, -1)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val k = ev.findPointerIndex(actif)
+                if (k >= 0) {
+                    for (n in 0 until ev.historySize)
+                        suivre(ev.getHistoricalX(k, n), ev.getHistoricalY(k, n), ev.getHistoricalPressure(k, n), ev.getToolType(k))
+                    suivre(ev.getX(k), ev.getY(k), ev.getPressure(k), ev.getToolType(k))
+                    invalidate()
+                } else if (deplace) deplacer(ev)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (actif >= 0 && ev.getPointerId(i) == actif) lacher(ev.flags and MotionEvent.FLAG_CANCELED == 0)
+                else if (deplace) { if (action == MotionEvent.ACTION_UP) deplace = false else commencerDeplacement(ev, i) }
+            }
+            MotionEvent.ACTION_CANCEL -> { if (actif >= 0) lacher(false); deplace = false }
+        }
+        return true
+    }
+
+    // ---------- déplacer et zoomer
+
+    private fun centre(ev: MotionEvent, sans: Int) {
+        fx = 0f; fy = 0f; nb = 0; ecart = 0f
+        for (k in 0 until ev.pointerCount) if (k != sans) { fx += ev.getX(k); fy += ev.getY(k); nb++ }
+        if (nb == 0) return
+        fx /= nb; fy /= nb
+        for (k in 0 until ev.pointerCount) if (k != sans) ecart += hypot(ev.getX(k) - fx, ev.getY(k) - fy)
+    }
+
+    private fun commencerDeplacement(ev: MotionEvent, sans: Int) { deplace = true; centre(ev, sans) }
+
+    private fun zoomer(x: Float, y: Float, ax: Float, ay: Float, facteur: Float) {
+        val z = (zoom * facteur).coerceIn(min(mini, 1f) * 0.5f, 24f)
+        dx = x - (ax - dx) * z / zoom
+        dy = y - (ay - dy) * z / zoom
+        zoom = z
+        retenir()
+        invalidate()
+    }
+
+    private fun deplacer(ev: MotionEvent) {
+        val ax = fx; val ay = fy; val ae = ecart; val an = nb
+        centre(ev, -1)
+        if (an == nb) zoomer(fx, fy, ax, ay, if (nb > 1 && ae > 10 * dp && ecart > 10 * dp) ecart / ae else 1f)
+    }
+
+    override fun onGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked != MotionEvent.ACTION_SCROLL || e.photo == null) return super.onGenericMotionEvent(ev)
+        zoomer(ev.x, ev.y, ev.x, ev.y, if (ev.getAxisValue(MotionEvent.AXIS_VSCROLL) > 0) 1.15f else 1 / 1.15f)
+        return true
+    }
+
+    // ---------- l'outil
+
+    private fun prendre(ev: MotionEvent, i: Int, t: Int) {
+        survol = null
+        if (e.outil == Outil.MAIN) { commencerDeplacement(ev, -1); return }
+        if (e.occupe != null) return
+        actif = ev.getPointerId(i)
+        requestUnbufferedDispatch(ev) // le trait suit la pointe au plus près
+        val bouton = ev.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0
+        enlever = e.retirer || t == MotionEvent.TOOL_TYPE_ERASER || bouton
+        px = ev.getX(i); py = ev.getY(i)
+        departX = px; departY = py
+        bouge = false
+        largeur = 0f
+        when (e.outil) {
+            Outil.PINCEAU -> { avantPeinture = e.choix!!.octets(); suivre(px, py, ev.getPressure(i), t) }
+            Outil.ENTOURER -> { tour.reset(); tour.moveTo(px, py); points.clear(); points.add(versPhoto(px, py)) }
+            else -> {}
+        }
+        invalidate()
+    }
+
+    private fun suivre(x: Float, y: Float, pression: Float, t: Int) {
+        if (hypot(x - departX, y - departY) > 10 * dp) bouge = true
+        when (e.outil) {
+            Outil.PINCEAU -> {
+                val k = e.choix!!
+                val r = k.width / e.photo!!.width.toFloat() / zoom
+                val w = e.taille * dp * r * if (stylet(t)) 0.35f + 0.95f * pression.coerceIn(0f, 1f) else 1f
+                largeur = if (largeur == 0f) w else largeur * 0.7f + w * 0.3f
+                peint.strokeWidth = max(1f, largeur)
+                peint.xfermode = if (enlever) PorterDuffXfermode(PorterDuff.Mode.CLEAR) else null
+                // + 0,01 : un simple point se dessine aussi
+                Canvas(k).drawLine((px - dx) * r, (py - dy) * r, (x - dx) * r + 0.01f, (y - dy) * r, peint)
+            }
+            Outil.ENTOURER -> { tour.lineTo(x, y); points.add(versPhoto(x, y)) }
+            else -> {}
+        }
+        px = x; py = y
+    }
+
+    private fun lacher(bon: Boolean) {
+        actif = -1
+        val b = e.photo!!
+        val k = e.choix!!
+        when (e.outil) {
+            Outil.TOUCHER -> if (bon && !bouge) {
+                val p = versPhoto(departX, departY)
+                if (p[0] >= 0 && p[1] >= 0 && p[0] < b.width && p[1] < b.height)
+                    e.choisir(listOf(Point(p[0] / b.width, p[1] / b.height, 1)), enlever)
+            }
+            Outil.ENTOURER -> { tour.reset(); if (bon && bouge) entourer(b, k) }
+            Outil.PINCEAU -> {
+                avantPeinture?.let { if (bon) e.garderChoix(it) else k.mettre(it) }
+                avantPeinture = null
+                e.choixPeint()
+            }
+            Outil.MAIN -> {}
+        }
+        invalidate()
+    }
+
+    private fun entourer(b: Bitmap, k: Bitmap) {
+        val l = b.width.toFloat()
+        val h = b.height.toFloat()
+        val x0 = points.minOf { it[0] }.coerceIn(0f, l); val x1 = points.maxOf { it[0] }.coerceIn(0f, l)
+        val y0 = points.minOf { it[1] }.coerceIn(0f, h); val y1 = points.maxOf { it[1] }.coerceIn(0f, h)
+        if (x1 - x0 < 4 || y1 - y0 < 4) return
+        val plein = Bitmap.createBitmap(k.width, k.height, Bitmap.Config.ALPHA_8)
+        val r = k.width / l
+        val f = Path()
+        points.forEachIndexed { i, p -> if (i == 0) f.moveTo(p[0] * r, p[1] * r) else f.lineTo(p[0] * r, p[1] * r) }
+        f.close()
+        Canvas(plein).drawPath(f, Paint().apply { color = Color.BLACK })
+        e.choisir(listOf(Point(x0 / l, y0 / h, 2), Point(x1 / l, y1 / h, 3)), enlever, plein.masque())
+    }
+}
