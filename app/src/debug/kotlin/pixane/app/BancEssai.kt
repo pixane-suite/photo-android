@@ -342,20 +342,21 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("4 côtés", peint(0.6f, 0.6f) && peint(0.8f, 0.6f) && peint(0.7f, 0.5f) && peint(0.7f, 0.7f) && !peint(0.7f, 0.6f))
         e.outil = Outil.REMPLIR
         e.crayons.tolerance = 160
-        mesurer("Remplir") { trait(listOf(0.65f to 0.55f), stylet, 50) }
-        noter("  départ %06X, alpha %s".format(e.photo!!.getPixel((0.65f * l1).toInt(), (0.55f * h1).toInt()) and 0xFFFFFF, listOf(0.65f to 0.55f, 0.75f to 0.65f, 0.5f to 0.6f, 0.9f to 0.6f).map { (x, y) -> e.dessin.lire((x * l1).toInt(), (y * h1).toInt(), 1, 1)[0] ushr 24 }))
-        verifier("rempli dedans, pas dehors", peint(0.65f, 0.55f) && peint(0.75f, 0.65f) && !peint(0.5f, 0.6f) && !peint(0.9f, 0.6f))
+        mesurer("Remplir") { trait(listOf(0.65f to 0.66f), stylet, 50) } // sous le texte du banc complet : sur une lettre, seule la lettre se remplit
+        fun part(x0: Float, y0: Float, x1: Float, y1: Float) = e.dessin.lire((x0 * l1).toInt(), (y0 * h1).toInt(), ((x1 - x0) * l1).toInt(), ((y1 - y0) * h1).toInt()).let { p -> p.count { it ushr 24 > 60 } * 100f / p.size }
+        val dedans = part(0.61f, 0.52f, 0.79f, 0.68f); val dehors = part(0.5f, 0.5f, 0.59f, 0.7f)
+        verifier("rempli : %.2f %% dedans, %.2f %% dehors".format(dedans, dehors), dedans > (if (tout) 80 else 98) && dehors == 0f) // banc complet : les lettres blanches restent
         e.outil = Outil.ESTOMPE
         mesurer("Estompe") { trait((0..20).map { 0.75f + 0.1f * it / 20 to 0.55f }, stylet, 300) }
         verifier("couleur étalée", e.dessin.lire((0.815f * l1).toInt(), (0.55f * h1).toInt(), 1, 1)[0] ushr 24 > 20)
         e.outil = Outil.SELECTION
         mesurer("Entourer") { trait(tour(0.7f, 0.6f, 0.18f, 0.16f), stylet, 500) }
-        verifier("morceau pris", e.flottant != null && !peint(0.65f, 0.55f))
+        verifier("morceau pris", e.flottant != null && !peint(0.65f, 0.66f))
         mesurer("Le déplacer") { trait((0..20).map { 0.7f - 0.4f * it / 20 to 0.6f }, stylet, 400) }
         e.poserFlottant()
-        verifier("posé ailleurs", peint(0.25f, 0.55f) && !peint(0.65f, 0.55f))
+        verifier("posé ailleurs", peint(0.25f, 0.66f) && !peint(0.65f, 0.66f))
         e.annuler()
-        verifier("revenu d'un seul Annuler", peint(0.65f, 0.55f) && !peint(0.25f, 0.55f))
+        verifier("revenu d'un seul Annuler", peint(0.65f, 0.66f) && !peint(0.25f, 0.66f))
         e.outil = Outil.DESSIN
         e.crayons.symetrie = Symetrie.ROSACE
         mesurer("Rosace") { trait((0..20).map { 0.5f + 0.1f * it / 20 to 0.45f - 0.2f * it / 20 }, stylet, 400) }
