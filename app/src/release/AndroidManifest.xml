@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Version publiée : aucun accès à Internet, donc pas de jeton (l'application ne le propose alors même pas). À enlever
+     seulement quand la question des conditions de Google (« not for consumer use ») sera réglée. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+</manifest>

@@ -36,13 +36,13 @@ class Principale : ComponentActivity() {
         recevoir(intent)
     }
 
-    /** « Ouvrir avec » ou « Partager » ; ne remplace jamais une photo modifiée. */
+    /** « Ouvrir avec » ou « Partager » ; demande avant de remplacer une photo modifiée. */
     private fun recevoir(i: Intent) {
         val u = i.data ?: when {
             i.action != Intent.ACTION_SEND -> null
             Build.VERSION.SDK_INT >= 33 -> i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else -> @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
         }
-        if (u != null && !garde.etat.modifie) garde.etat.ouvrir(u)
+        if (u != null) if (garde.etat.modifie || garde.etat.occupe != null) garde.etat.recue = u else garde.etat.ouvrir(u)
     }
 }

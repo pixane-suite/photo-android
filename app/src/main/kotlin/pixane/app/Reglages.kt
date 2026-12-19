@@ -15,11 +15,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -54,6 +59,11 @@ class Reglages(c: Context) {
         VIOLET(R.string.violet, 0xFF6D4BC3, 0xFFB39DF0),
     }
 
+    /** Bouton « Autre IA » montré dans le panneau : seulement si l'utilisateur a accepté les conditions (numéro à augmenter si leur texte change). */
+    var autreIa: Boolean
+        get() = p.getInt("autre_ia", 0) == 1
+        set(v) = p.edit().putInt("autre_ia", if (v) 1 else 0).apply()
+
     var teinte: Teinte
         get() = Teinte.entries.find { it.name == p.getString("teinte", null) } ?: Teinte.BORDEAUX
         set(v) = p.edit().putString("teinte", v.name).apply()
@@ -83,6 +93,15 @@ private fun Ligne(nom: String, valeur: String, moins: (() -> Unit)?, plus: (() -
 /** changer : appelé après chaque changement, pour redessiner tout l'écran à la nouvelle taille. */
 @Composable
 fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
+    var activer by remember { mutableStateOf(false) }
+    var cle by remember { mutableStateOf(false) }
+    var aide by remember { mutableStateOf(false) }
+    var propos by remember { mutableStateOf(false) }
+    val contexte = LocalContext.current
+    if (cle) FenetreCle(changer) { cle = false }
+    if (aide) FenetreAide { aide = false }
+    if (propos) FenetreAPropos { propos = false }
+    if (activer) FenetreActiver({ r.autreIa = true; activer = false; changer() }) { activer = false }
     AlertDialog(
         fermer,
         { TextButton(fermer) { Text(stringResource(R.string.fermer)) } },
@@ -108,6 +127,19 @@ fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
                     Ligne(stringResource(nom), if (t == Reglages.Taille.ICONES) "${i + 1} / ${t.valeurs.size}" else "${r[t]} %", aller(i - 1), aller(i + 1))
                 }
                 Text(stringResource(R.string.aide_tailles), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.autre_ia), fontWeight = FontWeight.Medium)
+                        Text(stringResource(if (r.autreIa) R.string.autre_ia_oui else R.string.autre_ia_non), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+                    }
+                    if (r.autreIa) Pastille(stringResource(R.string.desactiver), false) { r.autreIa = false; CleGoogle(contexte).effacer(); changer() }
+                    else Pastille(stringResource(R.string.activer_suite), false) { activer = true }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                    Pastille(stringResource(R.string.comment), false) { aide = true }
+                    if (r.autreIa && internetPermis(contexte)) Pastille(stringResource(R.string.cle_bouton), false) { cle = true }
+                    Pastille(stringResource(R.string.a_propos), false) { propos = true }
+                }
             }
         },
     )

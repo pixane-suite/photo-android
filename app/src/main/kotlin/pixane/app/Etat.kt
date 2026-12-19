@@ -64,6 +64,10 @@ class Etat(private val c: Context) {
     var peutAnnuler by mutableStateOf(false); private set
     var peutRetablir by mutableStateOf(false); private set
     var ajuster by mutableIntStateOf(0) // demande « toute la photo »
+    var envoi by mutableStateOf<Envoi?>(null) // copie prête pour une autre IA : à confirmer
+    var demande by mutableStateOf("") // ce qui est demandé à Google
+    var arretable by mutableStateOf(false); private set
+    var recue by mutableStateOf<Uri?>(null) // photo reçue d'une autre application alors que celle-ci est modifiée : demander
     @Volatile private var stop = false
 
     private val avant = ArrayDeque<Pas>()
@@ -85,6 +89,9 @@ class Etat(private val c: Context) {
                 travail() ?: "${texte(R.string.pret)} (%.1f s)".format((System.nanoTime() - t0) / 1e9)
             } catch (_: Interrompu) {
                 texte(R.string.pret)
+            } catch (e: ErreurService) {
+                rate = true
+                "${texte(e.quoi)} ${e.detail}".trim()
             } catch (e: OutOfMemoryError) {
                 Log.e("Pixane", "calcul", e); rate = true
                 texte(R.string.memoire)
@@ -92,13 +99,13 @@ class Etat(private val c: Context) {
                 Log.e("Pixane", "calcul", e); rate = true
                 texte(R.string.erreur, e.message ?: e.javaClass.simpleName)
             }
-            ecran.post { occupe = null; message = m; echec = rate; version++ }
+            ecran.post { occupe = null; arretable = false; message = m; echec = rate; version++ }
         }
     }
 
     private fun dire(quoi: Int) = ecran.post { if (occupe != null) occupe = texte(quoi) }
 
-    fun arreter() { stop = true }
+    fun arreter() { stop = true; Thread { Google.couper() }.start() }
 
     /** Les modèles livrés avec l'application, copiés une fois là où le moteur IA peut les lire. */
     private fun preparer() {
@@ -207,6 +214,37 @@ class Etat(private val c: Context) {
         val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
         ia.oublier()
         surEcran { garder(pasEntier(b, choix!!, aChoix)); photo = g; choix = m; aChoix = false; modifie = true; ajuster++ }
+        null
+    }
+
+    fun preparerEnvoi() = lancer(R.string.prepare_envoi) {
+        val p = preparerEnvoi(c, photo!!)
+        ecran.post { envoi = p }
+        null
+    }
+
+    /** Envoie la copie confirmée par l'utilisateur ; avec un choix, seul cet endroit de la photo change. */
+    fun demanderGoogle(envoi: Envoi) = lancer(R.string.google_attend) {
+        val cle = CleGoogle(c).lire() ?: throw ErreurService(R.string.cle_illisible)
+        val b = photo!!
+        val m = choix!!
+        val v = m.octets()
+        ecran.post { arretable = true }
+        val g = try { Google.demander(cle, demande.trim(), envoi) { !stop } } catch (_: Interrompu) { return@lancer texte(R.string.google_arrete) }
+        if (v.any { it.toInt() != 0 }) {
+            val (k, neuf) = poserResultat(b, Masque(m.width, m.height, v.copyOf()), g)
+            val dessous = Bitmap.createBitmap(b, k.x, k.y, k.l, k.h)
+            surEcran {
+                ImageBitmap(b).ecrire(k.x, k.y, k.l, k.h, ImageBitmap(neuf).lire(0, 0, k.l, k.h))
+                garder(pasMorceaux(listOf(k to dessous), v)); mettreChoix(ByteArray(v.size)); modifie = true
+            }
+        } else {
+            val n = g.copy(Bitmap.Config.ARGB_8888, true)
+            val (l, h) = Masque.taille(n.width, n.height)
+            val vide = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
+            surEcran { garder(pasEntier(b, m, aChoix)); photo = n; choix = vide; aChoix = false; modifie = true; ajuster++ }
+        }
+        ia.oublier()
         null
     }
 

@@ -157,6 +157,10 @@ fun Ecran(e: Etat) {
     val choisir = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) e.ouvrir(it) }
     val ouvrir = { choisir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val demander = { if (e.modifie) { quitter = false; question = ouvrir } else ouvrir() }
+    LaunchedEffect(e.recue, e.occupe) {
+        val u = e.recue
+        if (u != null && e.occupe == null) { e.recue = null; if (e.modifie) { quitter = false; question = { e.ouvrir(u) } } else e.ouvrir(u) }
+    }
     BackHandler(e.modifie) { quitter = true; question = { activite?.finish() } }
 
     Column(Modifier.fillMaxSize().background(k.fond).safeDrawingPadding()) {
@@ -190,6 +194,7 @@ fun Ecran(e: Etat) {
             text = { Text(stringResource(R.string.quitter_texte)) },
         )
     }
+    e.envoi?.let { FenetreEnvoi(e, it) { e.envoi = null } }
     if (tailles) FenetreTailles(reglages, { activite?.recreate() }) { tailles = false }
     if (mesures) AlertDialog(
         { mesures = false }, { TextButton({ mesures = false }) { Text(stringResource(R.string.fermer)) } },
@@ -265,6 +270,7 @@ private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
             val mot = stringResource(if (e.photo == null || possible) R.string.agrandir_aide else R.string.trop_grand)
             Action(Traces.upscale, "${stringResource(R.string.agrandir)} ×$f", mot, libre && possible) { e.agrandir(f) }
         }
+        if (Reglages(LocalContext.current).autreIa) Action(Traces.envoi, stringResource(R.string.autre_ia), stringResource(R.string.autre_ia_aide), libre && e.photo != null) { e.preparerEnvoi() }
     }
 }
 
@@ -294,7 +300,7 @@ private fun Etat_(e: Etat) {
             if (e.avance >= 0) LinearProgressIndicator({ e.avance }, Modifier.width(160.dp))
             else CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Text(o, fontSize = 14.sp)
-            if (e.avance >= 0) Pastille(stringResource(R.string.arreter), false) { e.arreter() }
+            if (e.avance >= 0 || e.arretable) Pastille(stringResource(R.string.arreter), false) { e.arreter() }
         }
         Spacer(Modifier.weight(1f))
         e.photo?.let { Text("${it.width} × ${it.height}", fontSize = 13.sp, color = k.discret) }

@@ -40,6 +40,19 @@ fun BancEssai(e: Etat, toile: Toile?) {
     var resultat by remember { mutableStateOf("") }
     var enCours by remember { mutableStateOf(false) }
     val k = LocalCouleurs.current
+    LaunchedEffect(Unit) {
+        // faux service Google sur le PC (outils/faux_google.py), et vérification que les autres adresses sont refusées
+        val f = File(c.filesDir, "serveur.txt")
+        if (f.exists()) {
+            Google.adresse = f.readText().trim()
+            Thread {
+                for (a in listOf("https://generativelanguage.googleapis.com/", "https://example.com/", "http://example.com/")) {
+                    val r = try { (java.net.URL(a).openConnection() as java.net.HttpURLConnection).responseCode.toString() } catch (x: Exception) { "refusé : ${x.javaClass.simpleName}" }
+                    Log.i("PixaneBanc", "réseau $a -> $r")
+                }
+            }.start()
+        }
+    }
     Column(
         Modifier.fillMaxWidth().padding(top = 12.dp).background(k.pastille, RoundedCornerShape(10.dp)).padding(12.dp),
         Arrangement.spacedBy(8.dp),
