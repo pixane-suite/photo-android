@@ -162,6 +162,7 @@ fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
                     else Pastille(stringResource(R.string.activer_suite), false) { activer = true }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                    Pastille(stringResource(R.string.guide_tutos), false) { voirGuide(contexte) }
                     Pastille(stringResource(R.string.comment), false) { aide = true }
                     if (r.autreIa && internetPermis(contexte)) Pastille(stringResource(R.string.cle_bouton), false) { cle = true }
                     Pastille(stringResource(R.string.a_propos), false) { propos = true }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,11 @@ import androidx.compose.ui.unit.sp
 fun voirPage(c: Context, adresse: String) = try {
     c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adresse)))
 } catch (_: ActivityNotFoundException) {}
+
+const val DEPOT = "https://github.com/pixane-suite/photo-android"
+
+/** Le guide et ses tutoriels, dans la langue de la tablette. */
+fun voirGuide(c: Context) = voirPage(c, c.getString(R.string.page_guide).let { if (it.startsWith("#")) DEPOT + it else "$DEPOT/blob/main/$it" })
 
 /** La même image que Pixane Photo et Pixane Video sur PC (française ou anglaise). */
 @Composable
@@ -76,8 +82,14 @@ fun FenetreAPropos(fermer: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pastille(stringResource(R.string.licence), false) { texte = R.string.licence to c.getString(R.string.fichier_licence) }
                     Pastille(stringResource(R.string.elements_tiers), false) { texte = R.string.elements_tiers to "LICENCES_TIERS.md" }
-                    Pastille(stringResource(R.string.page_github), false) { voirPage(c, "https://github.com/pixane-suite") }
+                    Pastille(stringResource(R.string.page_github), false) { voirPage(c, DEPOT) }
                 }
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    Pastille(stringResource(R.string.guide_tutos), false) { voirGuide(c) }
+                    Pastille(stringResource(R.string.nouvelles_versions), false) { voirPage(c, "$DEPOT/releases") }
+                    Pastille(stringResource(R.string.signaler), false) { voirPage(c, "$DEPOT/issues/new/choose") }
+                }
+                Text(stringResource(R.string.aide_liens), fontSize = 13.sp, color = k.discret)
             }
         },
     )

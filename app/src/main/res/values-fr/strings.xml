@@ -60,6 +60,11 @@
     <string name="fichier_licence">LICENSE</string>
     <string name="elements_tiers">Éléments tiers</string>
     <string name="page_github">Page GitHub</string>
+    <string name="guide_tutos">Guide et tutoriels</string>
+    <string name="nouvelles_versions">Nouvelles versions</string>
+    <string name="signaler">Signaler un problème</string>
+    <string name="page_guide">#guide</string>
+    <string name="aide_liens">Ces pages s’ouvrent dans le navigateur de la tablette. Pixane Photo, lui, ne va jamais sur Internet.</string>
     <string name="ap_suite">Fait partie de la Suite Pixane.</string>
     <string name="ap_quoi">Retouche photo et dessin pour tablette, avec une IA calculée sur la tablette elle-même : choisir un objet, l\'effacer, agrandir.</string>
     <string name="ap_auteur">© 2026 Georges Christophe (chrypox). Licence Pixane 1.3 : gratuit, code source disponible, non commercial. Modifications permises en gardant le nom de l\'auteur et la même licence.</string>

@@ -60,6 +60,11 @@
     <string name="fichier_licence">LICENSE.en.txt</string>
     <string name="elements_tiers">Third-party components</string>
     <string name="page_github">GitHub page</string>
+    <string name="guide_tutos">Guide and tutorials</string>
+    <string name="nouvelles_versions">New versions</string>
+    <string name="signaler">Report a problem</string>
+    <string name="page_guide">README.en.md#guide</string>
+    <string name="aide_liens">These pages open in the browser of the tablet. Pixane Photo itself never goes on the Internet.</string>
     <string name="ap_suite">Part of the Pixane Suite.</string>
     <string name="ap_quoi">Photo retouching and drawing for tablets, with AI computed on the tablet itself: select an object, erase it, upscale.</string>
     <string name="ap_auteur">© 2026 Georges Christophe (chrypox). Pixane Licence 1.3: free of charge, source code available, non-commercial. Changes allowed if the author\'s name and the same licence are kept.</string>

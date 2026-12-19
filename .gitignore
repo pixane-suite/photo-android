@@ -9,3 +9,7 @@ JOURNAL.md
 CLAUDE.md
 sorties/
 __pycache__/
+*.p12
+publication/
+# photo du banc d'essai : reste sur le PC
+app/src/debug/assets/banc.jpg

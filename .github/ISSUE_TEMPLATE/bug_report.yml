@@ -1,0 +1,45 @@
+name: 🐞 Report a bug / Signaler un problème
+description: Something does not work as it should in Pixane Photo for Android. / Quelque chose ne marche pas comme il faut dans Pixane Photo pour Android.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem! You can write in English or in French.
+        Merci de prendre le temps de signaler un problème ! Vous pouvez écrire en français ou en anglais.
+
+        ⚠️ **Never post a personal photo or private information.** Issues are public.
+        ⚠️ **Ne mettez jamais de photo personnelle ni d'information privée.** Les Issues sont publiques.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Settings → About / Réglages → À propos. Example: 0.1.0"
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: tablet
+    attributes:
+      label: Tablet and Android version / Tablette et version d'Android
+      placeholder: "Lenovo Idea Tab 11, 8 GB, Android 17"
+    validations:
+      required: true
+  - type: dropdown
+    id: input
+    attributes:
+      label: What were you using? / Qu'utilisiez-vous ?
+      options:
+        - Pen / Stylet
+        - Finger / Doigt
+        - Mouse, touchpad or keyboard / Souris, pavé tactile ou clavier
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What did you do, what did you expect, what happened? / Qu'avez-vous fait, qu'attendiez-vous, que s'est-il passé ?
+    validations:
+      required: true

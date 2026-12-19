@@ -28,7 +28,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            // -Psimulee : la version publique sur la tablette simulée (captures des tutoriels), jamais à distribuer
+            if (providers.gradleProperty("simulee").isPresent) { ndk { abiFilters += "x86_64" }; signingConfig = signingConfigs.getByName("debug") }
+        }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     androidResources { noCompress += "onnx" }
@@ -37,7 +41,11 @@ android {
         sourceSets[v].kotlin.directories.add("src/captures/kotlin")
         sourceSets[v].res.directories.add("src/captures/res")
     }
-    for (v in listOf("proche", "release")) sourceSets[v].kotlin.directories.add("src/sansbanc/kotlin")
+    // -Pdemo=<dossier des traits> (avec -Psimulee) : pour filmer la démonstration, jamais à distribuer
+    val demo = providers.gradleProperty("demo").orNull
+    sourceSets["proche"].kotlin.directories.add("src/sansbanc/kotlin")
+    sourceSets["release"].kotlin.directories.add(if (demo == null) "src/sansbanc/kotlin" else "src/demo/kotlin")
+    if (demo != null) sourceSets["release"].assets.directories.add(demo)
     sourceSets["main"].assets.directories.add(layout.buildDirectory.dir("licences").get().asFile.path)
 }
 
