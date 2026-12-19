@@ -1,6 +1,14 @@
 # Pixane Photo pour tablette Android
 
-Version allégée de Pixane Photo (Suite Pixane) : choisir un objet d'un toucher, l'entourer ou le peindre au stylet, l'effacer, agrandir la photo. L'IA tourne sur la tablette.
+Version allégée de Pixane Photo (Suite Pixane), en trois onglets sur la même image :
+
+- **Photo** : écrire sur la photo ;
+- **Dessin** : 11 crayons et pinceaux (crayon, stylo, plume, calligraphie, feutre, surligneur, fusain, pastel, gouache, aquarelle, aérographe), pression et inclinaison du stylet, gomme, pipette, couleurs, sur une photo ou une page blanche ; le dessin reste par-dessus la photo, qui ne change pas ;
+- **IA** : choisir un objet d'un toucher, l'entourer ou le peindre, l'effacer, agrandir l'image. L'IA tourne sur la tablette.
+
+Au stylet, au doigt, à la souris, au pavé tactile et au clavier ; chacun (sauf le stylet) s'éteint dans les Réglages, où se trouve aussi la liste des raccourcis.
+
+*A light version of Pixane Photo, with three tabs on the same image: **Photo** (text), **Drawing** (11 pencils and brushes, pen pressure and tilt, eraser, colour picker, on a photo or a blank page; the drawing stays above the photo) and **AI** (select an object, erase it, upscale, computed on the tablet). Works with a pen, fingers, a mouse, a touchpad and a keyboard; each one except the pen can be turned off in the Settings, which also list the shortcuts.*
 
 En cours, pas publiée. Licence Pixane 1.3 (voir LICENSE).
 

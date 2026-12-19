@@ -97,9 +97,10 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
     }
 
     private fun geste(action: Int, d: Long, x: Float, y: Float, pression: Float, outil: Int, boutons: Int = 0) {
+        val source = if (outil == MotionEvent.TOOL_TYPE_MOUSE) 0x2002 else 0x4002
         val p = MotionEvent.PointerProperties().apply { id = 0; toolType = outil }
         val q = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = pression; size = 0.1f }
-        val m = MotionEvent.obtain(d, SystemClock.uptimeMillis(), action, 1, arrayOf(p), arrayOf(q), 0, boutons, 1f, 1f, 0, 0, 0x4002, 0)
+        val m = MotionEvent.obtain(d, SystemClock.uptimeMillis(), action, 1, arrayOf(p), arrayOf(q), 0, boutons, 1f, 1f, 0, 0, source, 0)
         t.dispatchTouchEvent(m)
         m.recycle()
     }
@@ -210,6 +211,21 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("tout annulé : photo intacte", copie().sameAs(sansDessin))
         repeat(12) { e.retablir() }
         verifier("tout rétabli", copie().sameAs(gomme))
+        val souris = MotionEvent.TOOL_TYPE_MOUSE
+        val place = t.versEcran(0f, 0f)
+        fun bouge() = t.versEcran(0f, 0f).let { it[0] - place[0] > 50 }
+        mesurer("Bouton du milieu") { trait((0..10).map { 0.4f to 0.4f } + (0.6f to 0.4f), souris, 300, MotionEvent.BUTTON_TERTIARY) }
+        verifier("milieu déplace sans dessiner", bouge() && copie().sameAs(gomme))
+        e.ajuster++
+        delay(200)
+        mesurer("Espace tenu") { e.espace = true; trait(listOf(0.4f to 0.4f, 0.6f to 0.4f), souris, 300); e.espace = false }
+        verifier("espace déplace sans dessiner", bouge() && copie().sameAs(gomme))
+        e.ajuster++
+        delay(200)
+        mesurer("Clic droit") { trait((0..20).map { 0.25f to 0.03f + 0.9f * it / 20 }, souris, 400, MotionEvent.BUTTON_SECONDARY) }
+        verifier("clic droit gomme", !copie().sameAs(gomme))
+        e.annuler()
+        verifier("gomme annulée", copie().sameAs(gomme))
         e.effacerDessin()
         verifier("dessin effacé", !copie().sameAs(gomme))
         e.annuler()

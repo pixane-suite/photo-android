@@ -11,7 +11,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.View
 import pixane.coeur.Point
 import pixane.coeur.Crayon
@@ -19,15 +22,19 @@ import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * La photo, le choix et les gestes. Stylet : l'outil (la pression règle la largeur ; bouton ou gomme = retirer).
+ * Souris : gauche = l'outil, droit = retirer, milieu ou espace = déplacer, molette = zoomer. Pavé tactile : deux doigts = déplacer,
+ * pincer = zoomer. Chacun peut être éteint dans les Réglages.
  * Doigts : deux pour déplacer et zoomer. Un seul : toucher un objet et placer le texte, toujours ; dessiner, peindre et entourer,
  * tant qu'aucun stylet n'a servi, ensuite il déplace (la paume ne peint donc jamais).
  */
 @SuppressLint("ViewConstructor")
 class Toile(c: Context, private val e: Etat) : View(c) {
     private val dp = resources.displayMetrics.density
+    private val reglages = Reglages(c)
     private var zoom = 1f
     private var dx = 0f
     private var dy = 0f
@@ -49,6 +56,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     }
     private val peint = Paint().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.BLACK }
     private val m = Matrix()
+
+    init { e.zoomer = { f -> if (e.photo != null) zoomer(width / 2f, height / 2f, width / 2f, height / 2f, f) } }
 
     private var styletVu = false
     private var actif = -1 // le pointeur qui tient l'outil
@@ -150,11 +159,27 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     }
 
     override fun onHoverEvent(ev: MotionEvent): Boolean {
-        val fini = ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT || ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+        val s = souris(ev, 0)
+        val fini = ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT || (if (s) !permise(ev) else !stylet(ev.getToolType(0)))
         gommeSurvol = ev.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
         survol = if (fini) null else floatArrayOf(ev.x, ev.y)
         invalidate()
         return true
+    }
+
+    /** Souris ou pavé tactile (Android annonce le pavé comme un doigt qui tient une souris). */
+    private fun souris(ev: MotionEvent, i: Int) = ev.getToolType(i).let { t -> !stylet(t) && (t == MotionEvent.TOOL_TYPE_MOUSE || ev.isFromSource(InputDevice.SOURCE_MOUSE)) }
+    private fun pave(ev: MotionEvent) = ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER || ev.device?.supportsSource(InputDevice.SOURCE_TOUCHPAD) == true
+    private fun permise(ev: MotionEvent) = reglages[if (pave(ev)) Reglages.Entree.PAVE else Reglages.Entree.SOURIS]
+
+    /** Glisser à deux doigts, à plusieurs, ou pincer sur un pavé tactile (numéros d'Android 14). */
+    private fun gestePave(ev: MotionEvent) = ev.classification in 3..5
+
+    override fun onResolvePointerIcon(ev: MotionEvent, i: Int): PointerIcon? = when {
+        e.photo == null || !souris(ev, i) || !permise(ev) -> super.onResolvePointerIcon(ev, i)
+        e.espace || e.outil == Outil.MAIN -> PointerIcon.getSystemIcon(context, if (deplace) PointerIcon.TYPE_GRABBING else PointerIcon.TYPE_GRAB)
+        e.outil == Outil.TEXTE -> super.onResolvePointerIcon(ev, i)
+        else -> PointerIcon.getSystemIcon(context, PointerIcon.TYPE_CROSSHAIR)
     }
 
     private fun stylet(t: Int) = t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER
@@ -170,6 +195,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             else -> ev.actionMasked
         }
         val i = ev.actionIndex
+        if (action == MotionEvent.ACTION_DOWN && souris(ev, 0)) {
+            if (!permise(ev)) return false
+            if (gestePave(ev) || e.espace || ev.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { commencerDeplacement(ev, -1); return true }
+        }
         when (action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val t = ev.getToolType(i)
@@ -181,7 +210,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     prendre(ev, i, t)
                 } else if (tient >= 0 && stylet(ev.getToolType(tient))) {
                     // la paume pendant que le stylet travaille : ignorée
-                } else if (action == MotionEvent.ACTION_DOWN && (t == MotionEvent.TOOL_TYPE_MOUSE || !styletVu || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER)) {
+                } else if (action == MotionEvent.ACTION_DOWN && (souris(ev, i) || (!styletVu && reglages[Reglages.Entree.DOIGT]) || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER)) {
                     prendre(ev, i, t)
                 } else {
                     if (actif >= 0) lacher(false) // un deuxième doigt : c'était pour zoomer
@@ -246,7 +275,14 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     override fun onGenericMotionEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked != MotionEvent.ACTION_SCROLL || e.photo == null) return super.onGenericMotionEvent(ev)
-        zoomer(ev.x, ev.y, ev.x, ev.y, if (ev.getAxisValue(MotionEvent.AXIS_VSCROLL) > 0) 1.15f else 1 / 1.15f)
+        if (!permise(ev)) return true
+        val v = ev.getAxisValue(MotionEvent.AXIS_VSCROLL); val h = ev.getAxisValue(MotionEvent.AXIS_HSCROLL)
+        when {
+            ev.metaState and KeyEvent.META_SHIFT_ON != 0 -> e.grossir(1.12f.pow(if (v != 0f) v else h))
+            // pavé d'avant Android 14 : deux doigts déplacent, avec Ctrl ils zooment
+            (pave(ev) || v == 0f) && ev.metaState and KeyEvent.META_CTRL_ON == 0 -> zoomer(ev.x - h * 48 * dp, ev.y + v * 48 * dp, ev.x, ev.y, 1f)
+            else -> zoomer(ev.x, ev.y, ev.x, ev.y, 1.15f.pow(v.coerceIn(-4f, 4f)))
+        }
         return true
     }
 

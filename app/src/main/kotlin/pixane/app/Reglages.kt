@@ -48,6 +48,12 @@ class Reglages(c: Context) {
         ICONES("taille_icones", listOf(20, 26, 32, 40), 26),
     }
 
+    /** Les façons de travailler ; toutes permises d'office. Le stylet et les boutons de l'application marchent toujours. */
+    enum class Entree(val nom: Int, val aide: Int) {
+        DOIGT(R.string.e_doigt, R.string.e_doigt_aide), SOURIS(R.string.e_souris, R.string.e_souris_aide),
+        PAVE(R.string.e_pave, R.string.e_pave_aide), CLAVIER(R.string.e_clavier, R.string.e_clavier_aide),
+    }
+
     /** Couleurs au choix, pour le thème clair puis sombre : la surface des boutons, et le trait (icônes, petits textes) qui doit rester lisible. */
     enum class Teinte(val nom: Int, val clair: Long, val sombre: Long, val traitClair: Long = clair, val traitSombre: Long = sombre) {
         BORDEAUX(R.string.bordeaux, 0xFF8E1F3B, 0xFF8E1F3B, traitSombre = 0xFFCF6A82),
@@ -67,6 +73,9 @@ class Reglages(c: Context) {
     var teinte: Teinte
         get() = Teinte.entries.find { it.name == p.getString("teinte", null) } ?: Teinte.BORDEAUX
         set(v) = p.edit().putString("teinte", v.name).apply()
+
+    operator fun get(t: Entree) = p.getBoolean("entree_" + t.name, true)
+    operator fun set(t: Entree, v: Boolean) = p.edit().putBoolean("entree_" + t.name, v).apply()
 
     operator fun get(t: Taille) = p.getInt(t.cle, t.normale).let { v -> if (v in t.valeurs) v else t.normale }
     operator fun set(t: Taille, v: Int) = p.edit().putInt(t.cle, v).apply()
@@ -127,6 +136,7 @@ fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
                     Ligne(stringResource(nom), if (t == Reglages.Taille.ICONES) "${i + 1} / ${t.valeurs.size}" else "${r[t]} %", aller(i - 1), aller(i + 1))
                 }
                 Text(stringResource(R.string.aide_tailles), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+                Entrees(r)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.autre_ia), fontWeight = FontWeight.Medium)

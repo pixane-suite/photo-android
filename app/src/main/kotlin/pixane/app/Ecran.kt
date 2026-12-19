@@ -98,6 +98,17 @@ fun Icone(t: Pair<String, String>, cote: Int = LocalIcones.current, couleur: Col
 
 @Composable
 fun Bouton(t: Pair<String, String>, nom: String, actif: Boolean = true, choisi: Boolean = false, legende: Boolean = false, f: () -> Unit) {
+    if (legende) Corps(t, nom, actif, choisi, true, f) else Bulle(nom) { Corps(t, nom, actif, choisi, false, f) }
+}
+
+/** Le nom d'une icône seule : souris au-dessus, ou doigt qui reste appuyé. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Bulle(nom: String, f: @Composable () -> Unit) =
+    TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below), { PlainTooltip { Text(nom) } }, rememberTooltipState(), content = f)
+
+@Composable
+private fun Corps(t: Pair<String, String>, nom: String, actif: Boolean, choisi: Boolean, legende: Boolean, f: () -> Unit) {
     val k = LocalCouleurs.current
     Column(
         Modifier.alpha(if (actif) 1f else 0.35f).clip(RoundedCornerShape(10.dp))
@@ -162,6 +173,7 @@ fun Ecran(e: Etat) {
         val u = e.recue
         if (u != null && e.occupe == null) { e.recue = null; if (e.modifie) question = Question(R.string.autre, R.string.continuer) { e.ouvrir(u) } else e.ouvrir(u) }
     }
+    LaunchedEffect(e.commande) { if (e.commande == Commande.OUVRIR) { e.commande = null; if (e.occupe == null) demander() } }
     BackHandler(e.modifie) { question = Question(R.string.quitter, R.string.perdre) { activite?.finish() } }
 
     Column(Modifier.fillMaxSize().background(k.fond).safeDrawingPadding()) {
@@ -263,6 +275,10 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
         Bouton(Traces.ouvrir, stringResource(R.string.ouvrir), libre, f = ouvrir)
         Box {
             var menu by remember { mutableStateOf(false) }
+            LaunchedEffect(e.commande) {
+                if (e.commande == Commande.PAGE) { e.commande = null; menu = libre }
+                if (e.commande == Commande.ENREGISTRER) { e.commande = null; format = libre && photo }
+            }
             Bouton(Traces.page, stringResource(R.string.page_blanche), libre) { menu = true }
             Pages(menu, { menu = false }, page)
         }

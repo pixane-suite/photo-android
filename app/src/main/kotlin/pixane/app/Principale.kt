@@ -6,6 +6,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +34,24 @@ class Principale : ComponentActivity() {
         enableEdgeToEdge()
         setContent { Theme { Essais { Ecran(garde.etat) } } }
         if (s == null) recevoir(intent)
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(ev: KeyEvent): Boolean {
+        if (Reglages(this)[Reglages.Entree.CLAVIER] && touche(garde.etat, ev, getSystemService(InputMethodManager::class.java).isAcceptingText)) return true
+        return super.dispatchKeyEvent(ev)
+    }
+
+    override fun onWindowFocusChanged(la: Boolean) {
+        super.onWindowFocusChanged(la)
+        if (!la) garde.etat.espace = false // la touche peut être relâchée ailleurs
+    }
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        if (Reglages(this)[Reglages.Entree.CLAVIER]) data.add(KeyboardShortcutGroup(
+            getString(R.string.app), RACCOURCIS.filter { it.lettre != 0 }.map { KeyboardShortcutInfo(getString(it.nom), it.lettre, KeyEvent.META_CTRL_ON) },
+        ))
     }
 
     override fun onNewIntent(intent: Intent) {

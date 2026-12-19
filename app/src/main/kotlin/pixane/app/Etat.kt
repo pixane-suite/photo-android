@@ -53,6 +53,9 @@ class Etat(private val c: Context) {
     var choix: Bitmap? = null; private set
     var dessin = Dessin(1, 1); private set // par-dessus la photo, sans jamais la changer
     var aDessin by mutableStateOf(false); private set
+    var espace = false // barre d'espace tenue : la souris déplace
+    var commande by mutableStateOf<Commande?>(null)
+    var zoomer: ((Float) -> Unit)? = null // donné par la toile
     var enTrait = false // un trait est en cours : Annuler attend
     val crayons = ReglagesDessin(c)
     private var page = false // page blanche : rien à regarder pour l'IA
@@ -99,6 +102,13 @@ class Etat(private val c: Context) {
 
     /** Ce que l'on voit : la photo avec son dessin. Sans dessin, la photo elle-même. */
     fun image(): Bitmap = photo!!.let { if (dessin.vide()) it else dessin.surPhoto(it) }
+
+    /** Taille de l'outil en main : crayon, gomme ou pinceau du choix. */
+    fun grossir(f: Float) {
+        if (onglet == Onglet.DESSIN) crayons.mettreTaille((crayons.taille() * f).coerceIn(1f, 400f))
+        else taille = (taille * f).coerceIn(8f, 160f)
+        version++
+    }
 
     private fun lancer(quoi: Int, travail: () -> String?) {
         if (occupe != null) return
