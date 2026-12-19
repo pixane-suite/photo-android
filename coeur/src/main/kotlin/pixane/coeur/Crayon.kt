@@ -42,6 +42,7 @@ enum class Brosse(
 class Crayon(
     private val calque: Image, private val b: Brosse, private val taille: Float, private val couleur: Int, private val opacite: Float,
     private val gomme: Boolean, private val stable: Float = 0.3f, private val graine: Int = 1,
+    private val verrou: Boolean = false, // ne colorer que ce qui est déjà peint
 ) {
     private class Carre(val k: Cadre, val avant: IntArray) { val m = FloatArray(avant.size); var sale = false }
 
@@ -180,9 +181,9 @@ class Crayon(
             val a = (min(1f, m) * (if (gomme) 1f else b.plafond) * opacite).coerceIn(0f, 1f)
             val da = (a0 ushr 24) / 255f
             if (gomme) { s[q] = (((da * (1 - a)) * 255).roundToInt() shl 24) or (a0 and 0xFFFFFF); continue }
-            val oa = a + da * (1 - a)
+            val oa = if (verrou) da else a + da * (1 - a)
             if (oa <= 0f) continue
-            val w = a / oa
+            val w = if (verrou) a else a / oa
             fun mel(n: Int, v: Int) = (n * w + v * (1 - w)).roundToInt()
             s[q] = ((oa * 255).roundToInt() shl 24) or (mel(cr, a0 shr 16 and 255) shl 16) or (mel(cg, a0 shr 8 and 255) shl 8) or mel(cb, a0 and 255)
         }

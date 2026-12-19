@@ -25,6 +25,16 @@ class Dessin(override val l: Int, override val h: Int) : Image {
     private val nx = (l + COTE - 1) / COTE
     private val carreaux = arrayOfNulls<Bitmap>(nx * ((h + COTE - 1) / COTE))
 
+    val marques = LongArray(carreaux.size) // change à chaque écriture d'un carreau : ce qui reste à garder
+
+    fun pleins() = carreaux.indices.filter { carreaux[it] != null }
+    fun copieCarreau(n: Int): Bitmap = carreaux[n]!!.copy(Bitmap.Config.ARGB_8888, false)
+    fun poser(n: Int, b: Bitmap) { b.setHasMipMap(true); carreaux[n] = b; marques[n] = ++compteur }
+    fun copie() = Dessin(l, h).also { d -> for (n in pleins()) d.poser(n, carreaux[n]!!.copy(Bitmap.Config.ARGB_8888, true)) }
+
+    /** Pose un autre dessin de même grandeur sur celui-ci. */
+    fun ajouter(d: Dessin, p: Paint) { for (n in d.pleins()) { if (carreaux[n] == null) poser(n, neuf()); Canvas(carreaux[n]!!).drawBitmap(d.carreaux[n]!!, 0f, 0f, p); marques[n] = ++compteur } }
+
     fun vide() = carreaux.all { it == null }
 
     private fun neuf() = Bitmap.createBitmap(COTE, COTE, Bitmap.Config.ARGB_8888).also { it.setHasMipMap(true) } // net aussi vu de loin
@@ -42,6 +52,7 @@ class Dessin(override val l: Int, override val h: Int) : Image {
 
     override fun ecrire(x: Int, y: Int, l: Int, h: Int, px: IntArray) = chaque(x, y, l, h) { n, x0, y0, x1, y1 ->
         (carreaux[n] ?: neuf().also { carreaux[n] = it }).setPixels(px, (y0 - y) * l + x0 - x, l, x0 % COTE, y0 % COTE, x1 - x0, y1 - y0)
+        marques[n] = ++compteur
     }
 
     /** Dans les mesures de la photo. */
@@ -60,7 +71,7 @@ class Dessin(override val l: Int, override val h: Int) : Image {
             c.translate(-(n % nx * COTE).toFloat(), -(n / nx * COTE).toFloat())
             c.clipRect(x0, y0, x1, y1)
             f(c)
-            carreaux[n] = b
+            poser(n, b)
         }
         return avant
     }
@@ -68,12 +79,12 @@ class Dessin(override val l: Int, override val h: Int) : Image {
     fun toutEffacer(): Map<Int, Bitmap?> = remettre(carreaux.indices.filter { carreaux[it] != null }.associateWith { null })
 
     /** Remet ces carreaux ; rend ceux qui étaient là. */
-    fun remettre(m: Map<Int, Bitmap?>): Map<Int, Bitmap?> = m.keys.associateWith { carreaux[it] }.also { for ((n, b) in m) carreaux[n] = b }
+    fun remettre(m: Map<Int, Bitmap?>): Map<Int, Bitmap?> = m.keys.associateWith { carreaux[it] }.also { for ((n, b) in m) { carreaux[n] = b; marques[n] = ++compteur } }
 
-    /** Une nouvelle image : la photo et le dessin réunis. */
-    fun surPhoto(b: Bitmap): Bitmap = b.copy(Bitmap.Config.ARGB_8888, true).also { dessiner(Canvas(it), null) }
-
-    companion object { const val COTE = 256 }
+    companion object {
+        const val COTE = 256
+        @Volatile private var compteur = System.currentTimeMillis() * 1000 // jamais deux fois la même marque, même un autre jour
+    }
 }
 
 /** Les réglages du dessin ; chaque crayon garde sa taille et son opacité, même après avoir fermé l'application. */
@@ -103,7 +114,7 @@ class ReglagesDessin(c: Context) {
     fun points(d: Image, efface: Boolean) = taille(efface) * max(d.l, d.h) / 2560f
 
     /** Un nouveau trait : c'est le moment de garder les réglages et la couleur. */
-    fun crayon(d: Image, efface: Boolean, graine: Int): Crayon {
+    fun crayon(d: Image, efface: Boolean, graine: Int, verrou: Boolean): Crayon {
         if (!efface && couleur !in recentes) { recentes.add(0, couleur); while (recentes.size > 6) recentes.removeAt(recentes.size - 1) }
         p.edit().apply {
             putString("crayon", brosse.name); putInt("couleur", couleur); putFloat("stable", stable); putString("recentes", recentes.joinToString(","))
@@ -111,6 +122,6 @@ class ReglagesDessin(c: Context) {
             for ((n, v) in opacites) putFloat("opacite_$n", v)
         }.apply()
         // la gomme a toujours un bord net, quel que soit le crayon
-        return Crayon(d, if (efface) Brosse.FEUTRE else brosse, max(1f, points(d, efface)), couleur, opacite(efface), efface, stable, graine)
+        return Crayon(d, if (efface) Brosse.FEUTRE else brosse, max(1f, points(d, efface)), couleur, opacite(efface), efface, stable, graine, verrou)
     }
 }

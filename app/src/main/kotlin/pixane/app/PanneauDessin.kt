@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,12 +78,16 @@ fun PanneauDessin(e: Etat) {
     val d = e.crayons
     val k = LocalCouleurs.current
     if (d.pipette) Text(stringResource(R.string.aide_pipette), fontSize = 14.sp)
-    Titre(stringResource(R.string.crayons_titre))
+    var calques by rememberSaveable { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pastille(stringResource(R.string.crayons), !calques) { calques = false }
+        Pastille("${stringResource(R.string.calques)} (${e.calques.size})", calques) { calques = true }
+    }
+    if (calques) { PanneauCalques(e); return }
     ListeCrayons(e)
     TailleOpacite(d)
     if (!d.gomme) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(d) }
     Stabilite(d)
-    Pastille(stringResource(R.string.tout_effacer), false, e.occupe == null && e.aDessin) { e.effacerDessin() }
     Text(stringResource(R.string.aide_dessin), fontSize = 13.sp, color = k.discret)
 }
 

@@ -165,20 +165,19 @@ fun Ecran(e: Etat) {
     val k = LocalCouleurs.current
     val contexte = LocalContext.current
     val activite = contexte as? ComponentActivity
-    var question by remember { mutableStateOf<Question?>(null) }
+    var dessins by remember { mutableStateOf(false) }
     var mesures by remember { mutableStateOf(false) }
     var tailles by rememberSaveable { mutableStateOf(false) } // reste ouverte quand l'écran est redessiné
     val reglages = remember { Reglages(contexte) }
     var toile by remember { mutableStateOf<Toile?>(null) }
     val choisir = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) e.ouvrir(it) }
     val ouvrir = { choisir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val demander = { if (e.modifie) question = Question(R.string.autre, R.string.continuer, ouvrir) else ouvrir() }
-    val page = { l: Int, h: Int -> if (e.modifie) question = Question(R.string.autre_page, R.string.commencer) { e.nouvellePage(l, h) } else e.nouvellePage(l, h) }
+    val page = { l: Int, h: Int -> e.nouvellePage(l, h) } // le travail en cours est gardé dans « Mes dessins »
     LaunchedEffect(e.recue, e.occupe) {
         val u = e.recue
-        if (u != null && e.occupe == null) { e.recue = null; if (e.modifie) question = Question(R.string.autre, R.string.continuer) { e.ouvrir(u) } else e.ouvrir(u) }
+        if (u != null && e.occupe == null) { e.recue = null; e.ouvrir(u) }
     }
-    LaunchedEffect(e.commande) { if (e.commande == Commande.OUVRIR) { e.commande = null; if (e.occupe == null) demander() } }
+    LaunchedEffect(e.commande) { if (e.commande == Commande.OUVRIR) { e.commande = null; if (e.occupe == null) ouvrir() } }
     LaunchedEffect(e.plein) {
         val w = activite?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(w, w.decorView).apply {
@@ -187,11 +186,10 @@ fun Ecran(e: Etat) {
         }
     }
     val miroir = if (reglages.gaucher) LayoutDirection.Rtl else LayoutDirection.Ltr // les deux colonnes changent de côté, pas leur contenu
-    BackHandler(e.modifie) { question = Question(R.string.quitter, R.string.perdre) { activite?.finish() } }
     BackHandler(e.plein) { if (e.volet != null) e.volet = null else e.plein = false }
 
     Column(Modifier.fillMaxSize().background(k.fond).then(if (e.plein) Modifier else Modifier.safeDrawingPadding())) {
-        if (!e.plein) Barre(e, demander, page, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
+        if (!e.plein) Barre(e, ouvrir, page, { dessins = true }, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
         CompositionLocalProvider(LocalLayoutDirection provides miroir) { Row(Modifier.weight(1f)) {
             if (!e.plein) Droit { Outils(e) }
             Box(Modifier.weight(1f).fillMaxHeight().background(k.canevas).clipToBounds(), Alignment.Center) { Droit {
@@ -201,17 +199,19 @@ fun Ecran(e: Etat) {
                     it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis}".let { _ -> "photo" }
                     it.invalidate()
                 }
-                if (e.photo == null) Column(Modifier.padding(32.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                if (e.photo == null) Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.accueil), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(R.string.accueil_aide), color = k.discret)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, demander)
+                        Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, ouvrir)
                         Box {
                             var menu by remember { mutableStateOf(false) }
                             Pastille(stringResource(R.string.page_blanche), false, e.occupe == null) { menu = true }
                             Pages(menu, { menu = false }, page)
                         }
                     }
+                    Text(stringResource(R.string.mes_dessins), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
+                    GrilleDessins(e, Modifier.fillMaxWidth().weight(1f, false)) {}
                 }
                 if (e.plein) BarreFlottante(e)
             } }
@@ -220,15 +220,7 @@ fun Ecran(e: Etat) {
         if (!e.plein) Etat_(e)
     }
 
-    question?.let { q ->
-        AlertDialog(
-            { question = null },
-            { TextButton({ question = null; q.faire() }) { Text(stringResource(q.bouton)) } },
-            dismissButton = { TextButton({ question = null }) { Text(stringResource(R.string.rester)) } },
-            title = { Text(stringResource(q.titre)) },
-            text = { Text(stringResource(R.string.quitter_texte)) },
-        )
-    }
+    if (dessins) FenetreDessins(e) { dessins = false }
     e.envoi?.let { FenetreEnvoi(e, it) { e.envoi = null } }
     if (tailles) FenetreTailles(reglages, { activite?.recreate() }) { tailles = false }
     if (mesures) AlertDialog(
@@ -240,8 +232,6 @@ fun Ecran(e: Etat) {
 
 @Composable
 private fun Droit(f: @Composable () -> Unit) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = f)
-
-private class Question(val titre: Int, val bouton: Int, val faire: () -> Unit)
 
 /** Les grandeurs d'une page blanche ; l'A4 s'imprime à 300 points par pouce. */
 @Composable
@@ -275,17 +265,17 @@ private fun Onglets(e: Etat) {
 }
 
 @Composable
-private fun Barre(e: Etat, ouvrir: () -> Unit, page: (Int, Int) -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) =
+private fun Barre(e: Etat, ouvrir: () -> Unit, page: (Int, Int) -> Unit, dessins: () -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) =
     BoxWithConstraints {
-        val large = maxWidth >= 960.dp // sinon les onglets passent dessous
+        val large = maxWidth >= 1040.dp // sinon les onglets passent dessous
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Boutons(e, large, ouvrir, page, voirAvant, tailles, mesures)
+            Boutons(e, large, ouvrir, page, dessins, voirAvant, tailles, mesures)
             if (!large) { Onglets(e); Spacer(Modifier.height(6.dp)) }
         }
     }
 
 @Composable
-private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, Int) -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) {
+private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, Int) -> Unit, dessins: () -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) {
     var format by remember { mutableStateOf(false) }
     val libre = e.occupe == null
     val photo = e.photo != null
@@ -300,11 +290,13 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
             Bouton(Traces.page, stringResource(R.string.page_blanche), libre) { menu = true }
             Pages(menu, { menu = false }, page)
         }
+        Bouton(Traces.dessins, stringResource(R.string.mes_dessins), libre, f = dessins)
         Box {
             Bouton(Traces.enregistrer, stringResource(R.string.enregistrer), libre && photo) { format = true }
             DropdownMenu(format, { format = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.jpeg)) }, { format = false; e.enregistrer(false) })
                 DropdownMenuItem({ Text(stringResource(R.string.png)) }, { format = false; e.enregistrer(true) })
+                if (e.papier != null) DropdownMenuItem({ Text(stringResource(R.string.png_sans_papier)) }, { format = false; e.enregistrer(true, true) })
             }
         }
         Spacer(Modifier.width(16.dp))

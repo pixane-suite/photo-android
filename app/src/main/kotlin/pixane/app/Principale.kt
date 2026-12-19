@@ -54,18 +54,24 @@ class Principale : ComponentActivity() {
         ))
     }
 
+    override fun onStop() {
+        super.onStop()
+        garde.etat.poserTexte()
+        garde.etat.sauver()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         recevoir(intent)
     }
 
-    /** « Ouvrir avec » ou « Partager » ; demande avant de remplacer une photo modifiée. */
+    /** « Ouvrir avec » ou « Partager » ; le travail en cours est gardé dans « Mes dessins ». */
     private fun recevoir(i: Intent) {
         val u = i.data ?: when {
             i.action != Intent.ACTION_SEND -> null
             Build.VERSION.SDK_INT >= 33 -> i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else -> @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
         }
-        if (u != null) if (garde.etat.modifie || garde.etat.occupe != null) garde.etat.recue = u else garde.etat.ouvrir(u)
+        if (u != null) if (garde.etat.occupe != null) garde.etat.recue = u else garde.etat.ouvrir(u)
     }
 }

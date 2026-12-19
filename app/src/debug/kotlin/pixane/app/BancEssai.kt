@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -142,7 +144,6 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
     private fun angle(): Float { val a = t.versEcran(0f, 0f); val b = t.versEcran(1f, 0f); return (atan2(b[1] - a[1], b[0] - a[0]) * 180 / PI).toFloat() }
 
     suspend fun jouer(tout: Boolean) {
-        check(!e.modifie) { "photo modifiée pas enregistrée" }
         val doigt = MotionEvent.TOOL_TYPE_FINGER
         val stylet = MotionEvent.TOOL_TYPE_STYLUS
         val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
@@ -262,10 +263,35 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         e.ajuster++
         delay(200)
         verifier("page redressée", angle() == 0f)
-        e.effacerDessin()
-        verifier("dessin effacé", !copie().sameAs(gomme))
+        val unCalque = copie()
+        e.ajouterCalque()
+        e.crayons.brosse = pixane.coeur.Brosse.GOUACHE
+        mesurer("Dessiner, 2e calque") { trait((0..30).map { 0.55f + 0.35f * it / 30 to 0.3f + 0.05f * sin(it / 4f) }, stylet, 400) }
+        verifier("2 calques", e.calques.size == 2 && !copie().sameAs(unCalque))
+        e.changerCalque(1) { it.copy(visible = false) }
+        verifier("calque masqué", copie().sameAs(unCalque))
+        mesurer("Dessiner sur un masqué") { trait(listOf(0.5f to 0.5f, 0.6f to 0.6f), stylet, 200) }
+        verifier("rien dessiné : ${e.message}", copie().sameAs(unCalque))
         e.annuler()
-        verifier("dessin retrouvé", copie().sameAs(gomme))
+        val plein = copie()
+        e.changerCalque(1) { it.copy(opacite = 0.5f, melange = Melange.MULTIPLIER) }
+        val melange = copie()
+        verifier("opacité et mélange", !melange.sameAs(plein))
+        e.fusionnerCalque()
+        verifier("fusionné", e.calques.size == 1)
+        e.annuler()
+        verifier("fusion annulée", e.calques.size == 2 && copie().sameAs(melange))
+        e.sauver()
+        mesurer("Garder") { withContext(Dispatchers.IO) { e.sauvegarde.attendre() } }
+        val garde = e.sauvegarde.dossier!!
+        noter("  %d fichiers, %.1f Mo".format(garde.listFiles()!!.size, garde.listFiles()!!.sumOf { it.length() } / 1e6))
+        mesurer("Petit trait, garder") { trait(listOf(0.8f to 0.8f, 0.85f to 0.8f), stylet, 100); e.sauver(); withContext(Dispatchers.IO) { e.sauvegarde.attendre() } }
+        val fini = copie()
+        mesurer("Rouvrir") { e.ouvrirDessin(garde) }
+        verifier("rouvert pareil, 2 calques", e.calques.size == 2 && e.sauvegarde.dossier == garde && copie().sameAs(fini))
+        verifier("dessin effacé", !copie().sameAs(fini))
+        e.annuler()
+        verifier("dessin retrouvé", copie().sameAs(fini))
         if (tout) {
         e.onglet = Onglet.IA
 

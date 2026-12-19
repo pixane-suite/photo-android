@@ -143,10 +143,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         c.scale(zoom, zoom)
         m.setScale(b.width / v.width.toFloat(), b.height / v.height.toFloat())
         c.drawBitmap(v, m, lisse)
-        if (!voirAvant && (crayon != null || e.aDessin)) {
+        if (!voirAvant && (crayon != null || e.aDessin)) { // le trait en cours est déjà dans son calque
             c.save()
             c.clipRect(0, 0, b.width, b.height)
-            e.dessin.dessiner(c, lisse)
+            peindre(e.calques, c)
             c.restore()
         }
         val k = e.choix
@@ -363,7 +363,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private fun prendre(ev: MotionEvent, i: Int, t: Int) {
         survol = null
         if (e.outil == Outil.MAIN) { commencerDeplacement(ev, -1); return }
-        if (e.occupe != null) return
+        if (e.occupe != null || (e.outil == Outil.DESSIN && !e.crayons.pipette && !e.peutDessiner())) return
         actif = ev.getPointerId(i)
         requestUnbufferedDispatch(ev) // le trait suit la pointe au plus près
         val bouton = ev.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0
@@ -376,7 +376,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             Outil.DESSIN -> {
                 val efface = e.crayons.gomme || t == MotionEvent.TOOL_TYPE_ERASER || bouton
                 if (e.crayons.pipette) prend = true
-                else { feuille = e.dessin; crayon = e.crayons.crayon(e.dessin, efface, ++graine); e.enTrait = true }
+                else { feuille = e.dessin; crayon = e.crayons.crayon(e.dessin, efface, ++graine, e.calques[e.actif].verrou); e.enTrait = true }
                 dessiner(ev, i)
                 crayon?.rafraichir()
             }
@@ -400,11 +400,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             val incline = if (stylet(t)) ((penche * 180 / PI.toFloat() - 35) / 40).coerceIn(0f, 1f) else 0f
             s.point(p[0], p[1], if (stylet(t)) pression else 0.6f, incline, sens - (90 + angle) * PI.toFloat() / 180)
         } else if (p[0] >= 0 && p[1] >= 0 && p[0] < e.dessin.l && p[1] < e.dessin.h) {
-            val ix = p[0].toInt(); val iy = p[1].toInt()
-            val d = e.dessin.lire(ix, iy, 1, 1)[0]; val f = e.photo!!.getPixel(ix, iy)
-            val a = d ushr 24
-            fun mel(n: Int) = (((d shr n and 255) * a + (f shr n and 255) * (255 - a) + 127) / 255) shl n
-            e.crayons.couleur = mel(16) or mel(8) or mel(0)
+            e.crayons.couleur = e.couleurA(p[0].toInt(), p[1].toInt())
         }
     }
 

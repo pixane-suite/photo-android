@@ -63,12 +63,6 @@ TEXTES = [  # nom, anglais, français
     ("erreur", "It did not work: %1$s", "Cela n'a pas marché : %1$s"),
     ("memoire", "Not enough memory for this photo.", "Pas assez de mémoire pour cette photo."),
     ("arreter", "Stop", "Arrêter"),
-    ("quitter", "Leave without saving?", "Quitter sans enregistrer ?"),
-    ("quitter_texte", "The changes to this photo will be lost.", "Les changements faits à cette photo seront perdus."),
-    ("perdre", "Leave", "Quitter"),
-    ("rester", "Stay", "Rester"),
-    ("autre", "Open another photo?", "Ouvrir une autre photo ?"),
-    ("continuer", "Open", "Ouvrir"),
     ("mesures", "Measured times", "Temps mesurés"),
     ("fermer", "Close", "Fermer"),
     ("affichage", "Settings", "Réglages"),
@@ -159,6 +153,35 @@ TEXTES = [  # nom, anglais, français
     ("aucune", "Nothing measured yet.", "Rien de mesuré pour l'instant."),
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
+    ("calques", "Layers", "Calques"),
+    ("calque_n", "Layer %1$d", "Calque %1$d"),
+    ("calque_masque", "This layer is hidden: show it to draw on it.", "Ce calque est masqué : montrez-le pour y dessiner."),
+    ("c_ajouter", "New layer", "Nouveau calque"),
+    ("c_dupliquer", "Duplicate", "Dupliquer"),
+    ("c_fusionner", "Merge down", "Fusionner avec celui du dessous"),
+    ("c_monter", "Move up", "Monter"),
+    ("c_descendre", "Move down", "Descendre"),
+    ("c_supprimer", "Delete the layer", "Supprimer le calque"),
+    ("c_masquer", "Hide", "Masquer"),
+    ("c_montrer", "Show", "Montrer"),
+    ("c_opacite", "Layer opacity", "Opacité du calque"),
+    ("c_photo", "Below: the photo, which never changes.", "En dessous : la photo, qui ne change jamais."),
+    ("papier", "Paper colour", "Couleur du papier"),
+    ("melange", "Blending", "Mélange"),
+    ("m_normal", "Normal", "Normal"),
+    ("m_multiplier", "Multiply", "Multiplier"),
+    ("m_eclaircir", "Screen", "Éclaircir"),
+    ("m_incruster", "Overlay", "Incruster"),
+    ("verrou", "Paint only what is already painted", "Ne peindre que sur le déjà peint"),
+    ("aide_calques", "Sketch on one layer, ink on another above, colour in between. “Multiply” keeps the line visible under the colour.", "Croquis sur un calque, encre sur un autre au-dessus, couleur entre les deux. « Multiplier » laisse voir le trait sous la couleur."),
+    ("mes_dessins", "My drawings", "Mes dessins"),
+    ("mes_dessins_aide", "Kept automatically, on this tablet only. Uninstalling the app deletes them: use Save to keep a copy in your photos.", "Gardés tout seuls, sur cette tablette seulement. Désinstaller l'application les efface : « Enregistrer » met une copie dans vos photos."),
+    ("aucun_dessin", "No drawing kept yet.", "Aucun dessin gardé pour l'instant."),
+    ("pas_garde", "The drawing could not be kept: is the tablet full?", "Le dessin n'a pas pu être gardé : la tablette est-elle pleine ?"),
+    ("supprimer", "Delete", "Supprimer"),
+    ("supprimer_titre", "Delete this drawing?", "Supprimer ce dessin ?"),
+    ("supprimer_texte", "It cannot be recovered.", "Il ne pourra pas être retrouvé."),
+    ("png_sans_papier", "PNG without the paper (transparent)", "PNG sans le papier (transparent)"),
     ("plein", "Full screen", "Plein écran"),
     ("plein_sortir", "Leave full screen", "Quitter le plein écran"),
     ("deplacer_barre", "Move the bar", "Déplacer la barre"),
@@ -194,8 +217,6 @@ TEXTES = [  # nom, anglais, français
     ("page_carree", "Square", "Carrée"),
     ("page_a4_debout", "A4 portrait", "A4 debout"),
     ("page_a4_couchee", "A4 landscape", "A4 couchée"),
-    ("autre_page", "Start a new page?", "Commencer une autre page ?"),
-    ("commencer", "Start", "Commencer"),
     ("aide_page", "Open a photo or choose a blank page to draw.", "Ouvrez une photo ou choisissez une page blanche pour dessiner."),
     ("dessiner", "Draw", "Dessiner"),
     ("gomme", "Eraser", "Gomme"),
@@ -203,9 +224,8 @@ TEXTES = [  # nom, anglais, français
     ("opacite", "Opacity", "Opacité"),
     ("couleur_titre", "COLOUR", "COULEUR"),
     ("recentes", "Recent", "Récentes"),
-    ("crayons_titre", "PENCILS AND BRUSHES", "CRAYONS ET PINCEAUX"),
     ("stable", "Steadier line", "Trait plus stable"),
-    ("tout_effacer", "Erase the whole drawing", "Effacer tout le dessin"),
+    ("tout_effacer", "Empty this layer", "Vider ce calque"),
     ("aide_dessin", "The drawing stays above the photo, which never changes. Pen: press, tilt; its button or its eraser erases. Two fingers: move, zoom, turn the page; a short tap undoes.", "Le dessin reste par-dessus la photo, qui ne change jamais. Stylet : appuyez, inclinez ; son bouton ou sa gomme efface. Deux doigts : déplacer, zoomer, tourner la page ; un toucher bref annule."),
     ("aide_pipette", "Touch the image to pick its colour.", "Touchez l'image pour prendre sa couleur."),
     ("b_crayon", "Pencil", "Crayon"),
@@ -274,9 +294,17 @@ def icones():
     sortie.append('    val plein = "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" to "M4.500 4.500 9 9M19.500 4.500 15 9M4.500 19.500 9 15M19.500 19.500 15 15"')
     sortie.append('    val reduire = "M9.500 4.500v5h-5M14.500 4.500v5h5M9.500 19.500v-5h-5M14.500 19.500v-5h5" to ""')
     sortie.append('    val reglage = "M4 7h9M17 7h3M4 17h3M11 17h9" to "M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z"')
+    sortie.append('    val plus = "M12 5v14M5 12h14" to ""')
+    sortie.append('    val copie = "M10 8.500h9a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500h-9a1.500 1.500 0 0 1-1.500-1.500v-9a1.500 1.500 0 0 1 1.500-1.500z" to "M5.500 15.500H5A1.500 1.500 0 0 1 3.500 14V5A1.500 1.500 0 0 1 5 3.500h9A1.500 1.500 0 0 1 15.500 5v.5"')
+    sortie.append('    val fusion = "M4 6h16M4 19h16" to "M12 8.500v7M9 12.500l3 3 3-3"')
+    sortie.append('    val monter = "M12 19V6" to "M7 11l5-5 5 5"')
+    sortie.append('    val descendre = "M12 5v13" to "M7 13l5 5 5-5"')
+    sortie.append('    val poubelle = "M5.500 7l1 12a1.500 1.500 0 0 0 1.500 1.500h8a1.500 1.500 0 0 0 1.500-1.500l1-12M4 7h16M9 7V4.500h6V7" to "M10 11v5.500M14 11v5.500"')
+    sortie.append('    val calques = "M12 4l8.500 4.500L12 13 3.500 8.500z" to "M3.500 12.500 12 17l8.500-4.500M3.500 16 12 20.500l8.500-4.500"')
+    sortie.append('    val dessins = "M5 4h5v6H5zM14 4h5v6h-5zM5 14h5v6H5z" to "M14 14h5v6h-5z"')
     (APP / "kotlin/pixane/app/Traces.kt").write_text("\n".join(sortie + ["}"]) + "\n", encoding="utf-8", newline="\n")
 
 
 textes()
 icones()
-print(len(TEXTES), "textes,", len(ICONES) + 12, "icônes")
+print(len(TEXTES), "textes,", len(ICONES) + 20, "icônes")
