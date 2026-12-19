@@ -2,13 +2,15 @@
 
 Version allégée de Pixane Photo (Suite Pixane), en trois onglets sur la même image :
 
-- **Photo** : écrire sur la photo ;
-- **Dessin** : 11 crayons et pinceaux (crayon, stylo, plume, calligraphie, feutre, surligneur, fusain, pastel, gouache, aquarelle, aérographe), pression et inclinaison du stylet, gomme, pipette, couleurs, sur une photo ou une page blanche ; le dessin reste par-dessus la photo, qui ne change pas ;
+- **Photo** : recadrer, redresser, tourner, miroir ; lumière et couleurs (neuf réglages et « Auto ») ; filtres ; retouche au pinceau (tampon, flou, netteté, éclaircir, assombrir) ; texte ;
+- **Dessin** : 11 crayons et pinceaux (crayon, stylo, plume, calligraphie, feutre, surligneur, fusain, pastel, gouache, aquarelle, aérographe) et ses propres crayons ; pression et inclinaison du stylet ; calques, opacité et mélanges ; gomme, estompe, remplissage, formes, sélection à déplacer, agrandir ou tourner, image insérée, symétrie, pipette ; sur une photo ou une page blanche, aussi en plein écran, pour droitier ou gaucher ; le dessin reste par-dessus la photo, qui ne change pas ;
 - **IA** : choisir un objet d'un toucher, l'entourer ou le peindre, l'effacer, agrandir l'image. L'IA tourne sur la tablette.
+
+Le travail est gardé tout seul sur la tablette et se retrouve dans « Mes dessins ». La photo d'origine n'est jamais remplacée.
 
 Au stylet, au doigt, à la souris, au pavé tactile et au clavier ; chacun (sauf le stylet) s'éteint dans les Réglages, où se trouve aussi la liste des raccourcis.
 
-*A light version of Pixane Photo, with three tabs on the same image: **Photo** (text), **Drawing** (11 pencils and brushes, pen pressure and tilt, eraser, colour picker, on a photo or a blank page; the drawing stays above the photo) and **AI** (select an object, erase it, upscale, computed on the tablet). Works with a pen, fingers, a mouse, a touchpad and a keyboard; each one except the pen can be turned off in the Settings, which also list the shortcuts.*
+*A light version of Pixane Photo, with three tabs on the same image: **Photo** (crop, straighten, turn, mirror, light and colours, filters, retouching brushes, text), **Drawing** (11 pencils and brushes plus your own, pen pressure and tilt, layers and blend modes, eraser, smudge, fill, shapes, selection, inserted image, symmetry, colour picker, on a photo or a blank page, also full screen, right- or left-handed; the drawing stays above the photo) and **AI** (select an object, erase it, upscale, computed on the tablet). Work is saved automatically and found again in “My drawings”; the original photo is never replaced. Works with a pen, fingers, a mouse, a touchpad and a keyboard; each one except the pen can be turned off in the Settings, which also list the shortcuts.*
 
 En cours, pas publiée. Licence Pixane 1.3 (voir LICENSE).
 

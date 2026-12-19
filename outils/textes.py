@@ -153,6 +153,56 @@ TEXTES = [  # nom, anglais, français
     ("aucune", "Nothing measured yet.", "Rien de mesuré pour l'instant."),
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
+    ("recadrer", "Crop", "Recadrer"),
+    ("lumiere", "Light", "Lumière"),
+    ("lumiere_titre", "Light and colours", "Lumière et couleurs"),
+    ("filtres", "Filters", "Filtres"),
+    ("retouche", "Retouch", "Retouche"),
+    ("recadre", "Cropping…", "Recadrage…"),
+    ("applique", "Applying…", "Application…"),
+    ("appliquer", "Apply", "Appliquer"),
+    ("remettre", "Reset", "Remettre"),
+    ("auto", "Auto", "Auto"),
+    ("pas_photo", "These tools change a photo; this page has none.", "Ces outils changent une photo ; cette page n'en a pas."),
+    ("aide_recadrer", "Pull a corner or an edge; inside, the frame moves. Layers follow the photo.", "Tirez un coin ou un bord ; à l'intérieur, le cadre se déplace. Les calques suivent la photo."),
+    ("f_libre", "Free", "Libre"),
+    ("redresser", "Straighten", "Redresser"),
+    ("toute_image", "Whole image", "Toute l'image"),
+    ("tourner_g", "Turn left", "Tourner à gauche"),
+    ("tourner_d", "Turn right", "Tourner à droite"),
+    ("miroir_h", "Mirror left / right", "Miroir gauche / droite"),
+    ("miroir_v", "Mirror top / bottom", "Miroir haut / bas"),
+    ("l_lumiere", "Brightness", "Luminosité"),
+    ("l_contraste", "Contrast", "Contraste"),
+    ("l_hautes", "Highlights", "Parties claires"),
+    ("l_ombres", "Shadows", "Ombres"),
+    ("l_chaleur", "Warmth", "Chaleur"),
+    ("l_teinte", "Tint (green / pink)", "Teinte (vert / rose)"),
+    ("l_saturation", "Saturation", "Saturation"),
+    ("l_nettete", "Sharpness", "Netteté"),
+    ("l_vignette", "Dark corners", "Coins sombres"),
+    ("fi_aucun", "None", "Aucun"),
+    ("fi_eclat", "Vivid", "Éclat"),
+    ("fi_doux", "Soft", "Doux"),
+    ("fi_chaud", "Warm", "Chaud"),
+    ("fi_froid", "Cold", "Froid"),
+    ("fi_film", "Film", "Film"),
+    ("fi_ancien", "Old", "Ancien"),
+    ("fi_sepia", "Sepia", "Sépia"),
+    ("fi_nb", "Black and white", "Noir et blanc"),
+    ("fi_nb_fort", "Strong B&W", "N & B fort"),
+    ("r_tampon", "Clone", "Tampon"),
+    ("r_flou", "Blur", "Flou"),
+    ("r_net", "Sharpen", "Netteté"),
+    ("r_clair", "Lighten", "Éclaircir"),
+    ("r_sombre", "Darken", "Assombrir"),
+    ("r_tampon_aide", "Touch the place to copy from, then rub where it must go.", "Touchez l'endroit à copier, puis frottez là où il doit aller."),
+    ("r_flou_aide", "Rub to soften: a background, a face in the distance.", "Frottez pour adoucir : un fond, un visage au loin."),
+    ("r_net_aide", "Rub to bring out the details.", "Frottez pour faire ressortir les détails."),
+    ("r_clair_aide", "Rub a dark area to brighten it.", "Frottez une zone sombre pour l'éclaircir."),
+    ("r_sombre_aide", "Rub an area that is too bright.", "Frottez une zone trop claire."),
+    ("source", "Choose where to copy from", "Choisir l'endroit à copier"),
+    ("source_prise", "Copying from here. Now rub where it must go.", "L'endroit à copier est choisi. Frottez maintenant là où il doit aller."),
     ("estompe", "Smudge", "Estompe"),
     ("remplir", "Fill", "Remplir"),
     ("formes", "Shapes", "Formes"),
@@ -252,7 +302,7 @@ TEXTES = [  # nom, anglais, français
     ("onglet_dessin", "Drawing", "Dessin"),
     ("onglet_ia", "AI", "IA"),
     ("photo_titre", "PHOTO", "PHOTO"),
-    ("aide_photo", "“Text” writes on the photo. “Drawing” draws over it. “AI” erases an object or upscales.", "« Texte » écrit sur la photo. « Dessin » dessine par-dessus. « IA » efface un objet ou agrandit."),
+    ("aide_photo", "Open a photo: crop, light, filters, retouch and text are on the left. “Drawing” draws over it, “AI” erases an object or upscales.", "Ouvrez une photo : recadrer, lumière, filtres, retouche et texte sont à gauche. « Dessin » dessine par-dessus, « IA » efface un objet ou agrandit."),
     ("page_blanche", "Blank page", "Page blanche"),
     ("nouvelle_page", "New page…", "Nouvelle page…"),
     ("page_paysage", "Landscape", "Paysage"),
@@ -349,9 +399,17 @@ def icones():
     sortie.append('    val pot = "M11 4 4 11a1.500 1.500 0 0 0 0 2l5.500 5.500a1.500 1.500 0 0 0 2 0L18.500 11.500z M8.500 2.500 11 5" to "M20.500 14.500c1 1.600 1.500 2.400 1.500 3.200a1.500 1.500 0 0 1-3 0c0-.8.500-1.600 1.500-3.200z"')
     sortie.append('    val formes = "M4 4.500h9v9H4z" to "M10 15.500a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z"')
     sortie.append('    val boite = "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5z" to "M16.500 13.500v6M13.500 16.500h6"')
+    sortie.append('    val recadrer = "M6 2v14a2 2 0 0 0 2 2h14" to "M2 6h14a2 2 0 0 1 2 2v14"')
+    sortie.append('    val soleil = "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z" to "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4 -1.4M17 7l1.4 -1.4"')
+    sortie.append('    val filtres = "M7 9a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z" to "M3 15a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM11 15a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z"')
+    sortie.append('    val tampon = "M9.5 16c0 -3 -1.5 -4 -1.5 -7a4 4 0 0 1 8 0c0 3 -1.5 4 -1.5 7M5 16h14v3H5z" to "M4 22h16"')
+    sortie.append('    val tourner_g = "M4 12a8 8 0 1 0 2.5 -5.8" to "M4 3v4h4"')
+    sortie.append('    val tourner_d = "M20 12a8 8 0 1 1 -2.5 -5.8" to "M20 3v4h-4"')
+    sortie.append('    val miroir_h = "M12 3v18" to "M9 7L3 17h6zM15 7l6 10h-6z"')
+    sortie.append('    val miroir_v = "M3 12h18" to "M7 9L17 3v6zM7 15l10 6v-6z"')
     (APP / "kotlin/pixane/app/Traces.kt").write_text("\n".join(sortie + ["}"]) + "\n", encoding="utf-8", newline="\n")
 
 
 textes()
 icones()
-print(len(TEXTES), "textes,", len(ICONES) + 24, "icônes")
+print(len(TEXTES), "textes,", len(ICONES) + 32, "icônes")

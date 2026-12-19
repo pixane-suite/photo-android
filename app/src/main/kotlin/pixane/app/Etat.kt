@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -22,8 +23,14 @@ import pixane.coeur.Cadre
 import pixane.coeur.Ia
 import pixane.coeur.Interrompu
 import pixane.coeur.Masque
+import pixane.coeur.Pinceau
 import pixane.coeur.Point
+import pixane.coeur.Reglage
+import pixane.coeur.Retouche
+import pixane.coeur.Trait
+import pixane.coeur.automatique
 import pixane.coeur.elargir
+import pixane.coeur.regler
 import pixane.coeur.remplir
 import java.io.File
 import java.text.SimpleDateFormat
@@ -37,11 +44,12 @@ enum class Onglet { PHOTO, DESSIN, IA }
 
 enum class Outil(val onglet: Onglet?) {
     TOUCHER(Onglet.IA), ENTOURER(Onglet.IA), PINCEAU(Onglet.IA), DESSIN(Onglet.DESSIN), ESTOMPE(Onglet.DESSIN), REMPLIR(Onglet.DESSIN),
-    FORME(Onglet.DESSIN), SELECTION(Onglet.DESSIN), TEXTE(Onglet.PHOTO), MAIN(null) // la main est partout
+    FORME(Onglet.DESSIN), SELECTION(Onglet.DESSIN), TEXTE(Onglet.PHOTO),
+    RECADRER(Onglet.PHOTO), LUMIERE(Onglet.PHOTO), FILTRE(Onglet.PHOTO), RETOUCHE(Onglet.PHOTO), MAIN(null) // la main est partout
 }
 
-/** Un pas de l'historique : l'appliquer rend le pas inverse. change : la photo change ; poids : mémoire Java prise, en octets. */
-private class Pas(val change: Boolean, val poids: Long = 0, val modifie: Boolean = change, val faire: () -> Pas)
+/** Un pas de l'historique : l'appliquer rend le pas inverse. change : la photo change ; poids : mémoire Java prise, en octets ; images : celle d'une photo entière. */
+private class Pas(val change: Boolean, val poids: Long = 0, val modifie: Boolean = change, val images: Long = 0, val faire: () -> Pas)
 
 /**
  * Tout ce que fait l'application, sans rien de l'écran : les boutons, la toile et plus tard un assistant IA appellent
@@ -86,18 +94,22 @@ class Etat(private val c: Context) {
         set(v) {
             if (v == ongletActuel) return
             poserTexte()
+            quitterPhoto()
             volet = null
             ongletActuel = v
             outilActuel = derniers[v]!!
             crayons.estompe = outilActuel == Outil.ESTOMPE
+            cadrer()
             if (v == Onglet.IA && photo != null && papier == null && !ia.pret) lancer(R.string.regarde) { regarder(); null }
         }
     var outil: Outil
         get() = outilActuel
         set(v) {
             if (v == Outil.TEXTE) poserFlottant() else if (v != Outil.MAIN) poserTexte()
+            if (v != outilActuel) quitterPhoto()
             v.onglet?.let { onglet = it }
             outilActuel = v
+            cadrer()
             derniers[onglet] = v
             crayons.estompe = v == Outil.ESTOMPE
             if (v != Outil.DESSIN) { crayons.gomme = false; crayons.pipette = false }
@@ -105,7 +117,22 @@ class Etat(private val c: Context) {
     var texteMis by mutableStateOf<TexteMis?>(null) // texte pas encore posé : se modifie et se déplace
     var flottant by mutableStateOf<Flottant?>(null) // morceau ou image pas encore posé
     private var coupe: Map<Int, Bitmap?> = emptyMap() // les carreaux d'avant, là où il a été pris
-    val peutRevenir get() = occupe == null && (peutAnnuler || texteMis != null || flottant != null)
+    val enAttente get() = texteMis != null || flottant != null || !reglage.neutre || recadre?.entier(photo!!.width, photo!!.height) == false
+    val peutRevenir get() = occupe == null && (peutAnnuler || enAttente)
+
+    var recadre by mutableStateOf<Recadrage?>(null) // l'outil Recadrer est en main
+    var formeCadre by mutableStateOf<Float?>(null) // largeur / hauteur imposée
+    var reglage by mutableStateOf(Reglage()); private set // lumière, couleurs ou filtre montrés, pas encore appliqués
+    var filtre by mutableIntStateOf(0)
+    var forceFiltre by mutableFloatStateOf(1f)
+    var apercu: Bitmap? = null; private set // la photo réduite, avec ce réglage
+    var retouche by mutableStateOf(Retouche.TAMPON)
+    var tailleRetouche by mutableFloatStateOf(90f) // pour une photo de 2560 points
+    var forceRetouche by mutableFloatStateOf(1f)
+    var source by mutableStateOf<FloatArray?>(null); private set // d'où copie le tampon
+    var decalage: FloatArray? = null; private set
+    var chercheSource by mutableStateOf(true)
+    var voile: Dessin? = null; private set // la retouche en cours, sur la photo
     var retirer by mutableStateOf(false)
     var taille by mutableFloatStateOf(48f) // pinceau, en dp à l'écran
     var occupe by mutableStateOf<String?>(null); private set
@@ -147,14 +174,15 @@ class Etat(private val c: Context) {
 
     // ---------- garder le travail
 
-    private fun change() {
+    /** Une photo entière est plus longue à garder que quelques carreaux de dessin : moins souvent. */
+    private fun change(photo: Boolean = false) {
         modifie = true
         aGarder = true
-        if (!gardePrevue) { gardePrevue = true; ecran.postDelayed(::garderBientot, 5000) }
+        if (!gardePrevue) { gardePrevue = true; ecran.postDelayed(::garderBientot, if (photo) 15000 else 5000) }
     }
 
     private fun garderBientot() {
-        if (enTrait || occupe != null || texteMis != null || flottant != null) ecran.postDelayed(::garderBientot, 1000)
+        if (enTrait || occupe != null || enAttente) ecran.postDelayed(::garderBientot, 1000)
         else { gardePrevue = false; sauver() }
     }
 
@@ -178,14 +206,16 @@ class Etat(private val c: Context) {
 
     /** Taille de l'outil en main : crayon, gomme ou pinceau du choix. */
     fun grossir(f: Float) {
-        if (onglet == Onglet.DESSIN) crayons.mettreTaille((crayons.taille() * f).coerceIn(1f, 400f))
+        if (outil == Outil.RETOUCHE) tailleRetouche = (tailleRetouche * f).coerceIn(8f, 500f)
+        else if (onglet == Onglet.DESSIN) crayons.mettreTaille((crayons.taille() * f).coerceIn(1f, 400f))
         else taille = (taille * f).coerceIn(8f, 160f)
         version++
     }
 
     private fun lancer(quoi: Int, travail: () -> String?) {
         if (occupe != null) return
-        poserTexte() // un texte en cours fait partie de la photo
+        poserTexte() // un texte en cours fait partie de la photo, un réglage montré aussi
+        val montre = reglage
         occupe = texte(quoi)
         avance = -1f
         stop = false
@@ -193,6 +223,7 @@ class Etat(private val c: Context) {
             val t0 = System.nanoTime()
             var rate = false
             val m = try {
+                if (!montre.neutre) poserReglage(montre)
                 travail() ?: "${texte(R.string.pret)} (%.1f s)".format((System.nanoTime() - t0) / 1e9)
             } catch (_: Interrompu) {
                 texte(R.string.pret)
@@ -256,7 +287,7 @@ class Etat(private val c: Context) {
         surEcran {
             sauverIci()
             avant.clear(); apres.clear(); historique()
-            texteMis = null
+            texteMis = null; oublierReglage(); source = null; chercheSource = true
             photo = b; origine = copie; choix = m; aChoix = false; modifie = false
             papier = feuille
             marquePhoto++
@@ -266,6 +297,7 @@ class Etat(private val c: Context) {
             val dessiner = feuille != null || lu != null
             onglet = if (dessiner) Onglet.DESSIN else Onglet.PHOTO // l'IA ne regarde la photo que si l'on va dans son onglet
             if (dessiner) outil = Outil.DESSIN
+            cadrer()
             ajuster++; version++
         }
     }
@@ -444,9 +476,11 @@ class Etat(private val c: Context) {
     fun annuler() {
         if (flottant != null) { dessin.remettre(coupe); flottant = null; version++ }
         else if (texteMis != null) texteMis = null
+        else if (!reglage.neutre) oublierReglage()
+        else if (enAttente) cadrer()
         else deplacer(avant, apres)
     }
-    fun retablir() { if (flottant == null) deplacer(apres, avant) }
+    fun retablir() { if (!enAttente) deplacer(apres, avant) }
 
     // ---------- remplir, formes, sélection
 
@@ -541,6 +575,124 @@ class Etat(private val c: Context) {
         null
     }
 
+    // ---------- outils photo
+
+    /** Le cadre de l'outil Recadrer repart de toute l'image. */
+    private fun cadrer() { recadre = photo?.takeIf { outilActuel == Outil.RECADRER }?.let { Recadrage(0f, 0f, it.width.toFloat(), it.height.toFloat()) }; formeCadre = null }
+
+    private fun oublierReglage() { reglage = Reglage(); filtre = 0; apercu = null; version++ }
+
+    /** Un autre outil : ce qui est montré est gardé, comme un texte en cours. */
+    private fun quitterPhoto() { recadre = null; if (!reglage.neutre) valider() }
+    fun valider() { if (!reglage.neutre) lancer(R.string.applique) { null } }
+
+    /** L'application passe derrière une autre. */
+    fun partir() { poserTexte(); if (reglage.neutre) sauver() else lancer(R.string.applique) { surEcran { sauverIci() }; null } }
+
+    private val vues = Executors.newSingleThreadExecutor { Thread(it, "apercu") }
+    private var vueEnCours = false
+    private var petite: Bitmap? = null
+    private var petiteDe = -1
+
+    /** Montre ce réglage sur une copie réduite ; le calcul suivant attend le précédent, et saute ceux du milieu. */
+    fun regler(r: Reglage) {
+        if (occupe != null || photo == null || papier != null) return
+        if (r.neutre) { oublierReglage(); return }
+        reglage = r
+        if (!vueEnCours) { vueEnCours = true; vueSuivante(null) }
+    }
+
+    private fun vueSuivante(libre: Bitmap?) {
+        val r = reglage; val b = photo; val marque = marquePhoto
+        if (r.neutre || b == null) { vueEnCours = false; return }
+        vues.execute {
+            val p = petite?.takeIf { petiteDe == marque } ?: b.reduite(1600).also { petite = it; petiteDe = marque }
+            val a = libre?.takeIf { it.width == p.width && it.height == p.height } ?: Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888)
+            regler(ImageBitmap(p), ImageBitmap(a), r)
+            ecran.post {
+                val avant = apercu
+                val bon = !reglage.neutre && marquePhoto == marque
+                if (bon) { apercu = a; version++ }
+                if (bon && reglage == r) vueEnCours = false else vueSuivante(if (bon) avant else a)
+            }
+        }
+    }
+
+    fun automatique(): Reglage = automatique(ImageBitmap(photo!!.reduite(400)))
+
+    /** Sur le fil de calcul. */
+    private fun poserReglage(r: Reglage) {
+        dire(R.string.applique)
+        val b = photo!!
+        val n = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        regler(ImageBitmap(b), ImageBitmap(n), r)
+        n.setHasAlpha(b.hasAlpha())
+        ia.oublier()
+        surEcran { garder(pasEntier(b, choix!!, aChoix)); photo = n; oublierReglage(); papier = null; marquePhoto++; change(true) }
+    }
+
+    /** Photo, calques et original : tout bouge ensemble. */
+    private fun transformer(quoi: Int, m: Matrix, l: Int, h: Int) = lancer(quoi) {
+        val p = photo!!
+        val b = p.transformee(m, l, h)
+        val o = origine!!.let { x -> x.transformee(Matrix(m).apply { preScale(p.width / x.width.toFloat(), p.height / x.height.toFloat()) }, l, h) }
+        val c = calques.map { it.copy(dessin = it.dessin.transforme(m, l, h)) }
+        val (ml, mh) = Masque.taille(l, h)
+        val vide = Bitmap.createBitmap(ml, mh, Bitmap.Config.ALPHA_8)
+        ia.oublier()
+        surEcran {
+            garder(pasEntier(p, choix!!, aChoix))
+            photo = b; origine = o; choix = vide; aChoix = false; marquePhoto++; source = null; chercheSource = true
+            mettreCalques(c, actif); cadrer(); change(true); ajuster++
+        }
+        null
+    }
+
+    fun recadrer() {
+        val r = recadre ?: return; val b = photo ?: return
+        val x = r.x.toInt(); val y = r.y.toInt()
+        val l = Math.round(r.l).coerceIn(1, b.width - x); val h = Math.round(r.h).coerceIn(1, b.height - y)
+        transformer(R.string.recadre, (if (r.angle == 0f) Matrix() else r.redresse(b.width, b.height)).apply { postTranslate(-x.toFloat(), -y.toFloat()) }, l, h)
+    }
+
+    fun tourner(a: Float) {
+        val b = photo ?: return
+        transformer(R.string.applique, Matrix().apply { setRotate(a); if (a > 0) postTranslate(b.height.toFloat(), 0f) else postTranslate(0f, b.width.toFloat()) }, b.height, b.width)
+    }
+
+    fun miroir(cote: Boolean) {
+        val b = photo ?: return
+        val m = Matrix()
+        if (cote) { m.setScale(-1f, 1f); m.postTranslate(b.width.toFloat(), 0f) } else { m.setScale(1f, -1f); m.postTranslate(0f, b.height.toFloat()) }
+        transformer(R.string.applique, m, b.width, b.height)
+    }
+
+    fun prendreSource(x: Float, y: Float) { source = floatArrayOf(x, y); decalage = null; chercheSource = false; message = texte(R.string.source_prise); version++ }
+
+    fun taillePinceau() = tailleRetouche * (photo?.let { maxOf(it.width, it.height) } ?: 2560) / 2560f
+
+    /** Commence une retouche de la photo en (x, y) ; null : impossible, la raison est dite en bas de l'écran. */
+    fun retoucher(x: Float, y: Float): Trait? {
+        val b = photo
+        if (b == null || papier != null) { message = texte(R.string.pas_photo); return null }
+        if (retouche == Retouche.TAMPON && decalage == null) decalage = (source ?: return null).let { floatArrayOf(it[0] - x, it[1] - y) }
+        val d = decalage ?: floatArrayOf(0f, 0f)
+        val v = Dessin(b.width, b.height)
+        voile = v
+        return Pinceau(ImageBitmap(b), v, retouche, taillePinceau(), forceRetouche, Math.round(d[0]), Math.round(d[1]))
+    }
+
+    fun renoncerRetouche() { voile = null }
+
+    fun retoucheFinie(avant: List<Pair<Cadre, IntArray>>) {
+        voile = null
+        if (avant.isEmpty()) return
+        garder(pasMorceaux(avant.map { (k, p) -> k to Bitmap.createBitmap(p, k.l, k.h, Bitmap.Config.ARGB_8888) }, null))
+        marquePhoto++
+        calcul.execute { ia.oublier() }
+        change(true); version++
+    }
+
     // ---------- historique
 
     private fun deplacer(de: ArrayDeque<Pas>, vers: ArrayDeque<Pas>) {
@@ -557,7 +709,7 @@ class Etat(private val c: Context) {
         avant.addLast(p)
         apres.clear()
         // beaucoup de traits, mais pas toute la mémoire ; au plus 30 pas qui gardent des images
-        while (avant.size > 1 && (avant.size > 200 || avant.sumOf { it.poids } > reserve || avant.count { it.poids == 0L } > 30)) avant.removeFirst()
+        while (avant.size > 1 && (avant.size > 200 || avant.sumOf { it.poids } > reserve || avant.sumOf { it.images } > memoire / 12 || avant.count { it.poids == 0L } > 30)) avant.removeFirst()
         historique()
     }
 
@@ -577,15 +729,15 @@ class Etat(private val c: Context) {
 
     private fun pasCalques(l: List<Calque>, n: Int): Pas = Pas(false, 1, true) { val ici = pasCalques(calques, actif); mettreCalques(l, n); ici }
 
-    private fun pasMorceaux(m: List<Pair<Cadre, Bitmap>>, v: ByteArray, feuille: Int? = papier): Pas = Pas(true) {
+    private fun pasMorceaux(m: List<Pair<Cadre, Bitmap>>, v: ByteArray?, feuille: Int? = papier): Pas = Pas(true) {
         val b = ImageBitmap(photo!!)
         val inverse = ArrayList<Pair<Cadre, Bitmap>>()
         for ((k, p) in m.asReversed()) {
             inverse.add(k to Bitmap.createBitmap(b.lire(k.x, k.y, k.l, k.h), k.l, k.h, Bitmap.Config.ARGB_8888))
             b.ecrire(k.x, k.y, k.l, k.h, ImageBitmap(p).lire(0, 0, k.l, k.h))
         }
-        val ici = choix!!.octets()
-        mettreChoix(v)
+        val ici = v?.let { choix!!.octets() }
+        if (v != null) mettreChoix(v)
         val f = papier
         papier = feuille
         marquePhoto++
@@ -600,9 +752,10 @@ class Etat(private val c: Context) {
 
     private fun pasCarreaux(d: Dessin, m: Map<Int, Bitmap?>): Pas = Pas(false, modifie = true) { pasCarreaux(d, d.remettre(m)) }
 
-    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, l: List<Calque> = calques, n: Int = actif, feuille: Int? = papier): Pas = Pas(true) {
+    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, l: List<Calque> = calques, n: Int = actif, feuille: Int? = papier, o: Bitmap? = origine): Pas = Pas(true, images = b.allocationByteCount.toLong()) {
         val inverse = pasEntier(photo!!, choix!!, aChoix)
-        photo = b; choix = m; aChoix = a; papier = feuille; mettreCalques(l, n); marquePhoto++; ajuster++
+        val forme = b.width != photo!!.width || b.height != photo!!.height
+        photo = b; origine = o; choix = m; aChoix = a; papier = feuille; mettreCalques(l, n); marquePhoto++; cadrer(); if (forme) ajuster++
         inverse
     }
 

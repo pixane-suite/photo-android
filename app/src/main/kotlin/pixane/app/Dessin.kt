@@ -3,7 +3,9 @@ package pixane.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -95,6 +97,22 @@ class Dessin(override val l: Int, override val h: Int) : Image {
             poser(n, b)
         }
         return avant
+    }
+
+    /** Une copie tournée, retournée ou recadrée. */
+    fun transforme(m: Matrix, l2: Int, h2: Int): Dessin {
+        val d = Dessin(l2, h2)
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        val places = pleins().associateWith { n -> RectF(0f, 0f, COTE.toFloat(), COTE.toFloat()).apply { offset((n % nx * COTE).toFloat(), (n / nx * COTE).toFloat()) }.also { m.mapRect(it) } }
+        for (n in d.carreaux.indices) {
+            val x = (n % d.nx * COTE).toFloat(); val y = (n / d.nx * COTE).toFloat()
+            val ici = places.filter { (_, r) -> r.left < x + COTE && r.right > x && r.top < y + COTE && r.bottom > y }.keys
+            if (ici.isEmpty()) continue
+            val b = neuf()
+            Canvas(b).apply { translate(-x, -y); clipRect(0, 0, l2, h2); concat(m); for (i in ici) drawBitmap(carreaux[i]!!, (i % nx * COTE).toFloat(), (i / nx * COTE).toFloat(), p) }
+            d.poser(n, b)
+        }
+        return d
     }
 
     fun toutEffacer(): Map<Int, Bitmap?> = remettre(carreaux.indices.filter { carreaux[it] != null }.associateWith { null })

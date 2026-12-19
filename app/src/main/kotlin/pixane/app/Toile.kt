@@ -17,6 +17,8 @@ import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.View
 import pixane.coeur.Point
+import pixane.coeur.Pinceau
+import pixane.coeur.Retouche
 import pixane.coeur.Trait
 import kotlin.math.PI
 import kotlin.math.abs
@@ -143,15 +145,17 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     override fun onDraw(c: Canvas) {
         val b = e.photo ?: return
         if (ajusteVu != e.ajuster || lv != width || hv != height) { ajusteVu = e.ajuster; lv = width; hv = height; toute() }
-        val v = if (voirAvant) e.origine ?: b else b
+        val v = if (voirAvant) e.origine ?: b else e.apercu ?: b
         lisse.isFilterBitmap = zoom < 4 // très près : voir les vrais points
         c.save() // à partir d'ici : en points de la photo
         c.translate(dx, dy)
         c.rotate(angle)
         c.scale(zoom, zoom)
+        e.recadre?.let { c.clipRect(0, 0, b.width, b.height); if (it.angle != 0f) { lisse.isFilterBitmap = true; c.concat(it.redresse(b.width, b.height)) } }
         m.setScale(b.width / v.width.toFloat(), b.height / v.height.toFloat())
         c.drawBitmap(v, m, lisse)
-        if (!voirAvant && (crayon != null || e.aDessin)) { // le trait en cours est déjà dans son calque
+        if (!voirAvant) e.voile?.dessiner(c, lisse)
+        if (!voirAvant && ((crayon != null && e.voile == null) || e.aDessin)) { // le trait en cours est déjà dans son calque
             c.save()
             c.clipRect(0, 0, b.width, b.height)
             peindre(e.calques, c)
@@ -167,6 +171,26 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (!voirAvant) e.flottant?.let { c.save(); c.clipRect(0, 0, b.width, b.height); it.dessiner(c); c.restore() }
         e.texteMis?.dessiner(c)
         c.restore() // à partir d'ici : en points de l'écran
+        e.recadre?.let { r ->
+            val cadre = contour(r.x, r.y, r.x + r.l, r.y + r.h)
+            plein.color = Color.BLACK; plein.alpha = 140
+            c.drawPath(Path(cadre).apply { addPath(contour(0f, 0f, b.width.toFloat(), b.height.toFloat())); fillType = Path.FillType.EVEN_ODD }, plein)
+            plein.alpha = 255
+            rond.alpha = 110
+            for (i in 1..2) {
+                val a = ecran(r.x + r.l * i / 3, r.y); val z = ecran(r.x + r.l * i / 3, r.y + r.h); c.drawLine(a[0], a[1], z[0], z[1], rond)
+                val d = ecran(r.x, r.y + r.h * i / 3); val f = ecran(r.x + r.l, r.y + r.h * i / 3); c.drawLine(d[0], d[1], f[0], f[1], rond)
+            }
+            rond.alpha = 255
+            c.drawPath(cadre, rond)
+            for ((_, p) in poignees(r)) { c.drawCircle(p[0], p[1], 10 * dp, plein2); plein.color = accent; c.drawCircle(p[0], p[1], 6 * dp, plein) }
+        }
+        if (e.outil == Outil.RETOUCHE && e.retouche == Retouche.TAMPON && !voirAvant) {
+            val d = e.decalage; val vu = survol
+            val ici = if (e.voile != null) versPhoto(px, py) else if (vu != null) versPhoto(vu[0], vu[1]) else null
+            val s = if (d != null && ici != null) floatArrayOf(ici[0] + d[0], ici[1] + d[1]) else e.source
+            if (s != null) ecran(s[0], s[1]).let { c.drawCircle(it[0], it[1], 12 * dp, rond); c.drawLine(it[0] - 18 * dp, it[1], it[0] + 18 * dp, it[1], rond); c.drawLine(it[0], it[1] - 18 * dp, it[0], it[1] + 18 * dp, rond) }
+        }
         e.texteMis?.let {
             val r = it.place()
             trait.color = accent
@@ -200,6 +224,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         survol?.let {
             val r = when {
                 e.outil == Outil.PINCEAU -> e.taille * dp / 2
+                e.outil == Outil.RETOUCHE && !(e.retouche == Retouche.TAMPON && e.chercheSource) -> max(2 * dp, e.taillePinceau() * zoom / 2)
                 (e.outil == Outil.DESSIN && !e.crayons.pipette) || e.outil == Outil.ESTOMPE -> max(2 * dp, e.crayons.points(e.dessin, e.crayons.gomme || gommeSurvol) * zoom / 2)
                 else -> 5 * dp
             }
@@ -214,6 +239,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         val l = max(1f, hypot(h[0] - m[0], h[1] - m[1]))
         return floatArrayOf(h[0] + (h[0] - m[0]) / l * 40 * dp, h[1] + (h[1] - m[1]) / l * 40 * dp)
     }
+
+    /** Les bords et les coins du cadre (voir Recadrage.tirer), à l'écran. */
+    private fun poignees(r: Recadrage) = listOf(5 to (0f to 0f), 4 to (.5f to 0f), 6 to (1f to 0f), 2 to (1f to .5f), 10 to (1f to 1f), 8 to (.5f to 1f), 9 to (0f to 1f), 1 to (0f to .5f))
+        .map { (n, p) -> n to ecran(r.x + r.l * p.first, r.y + r.h * p.second) }
 
     /** Un cadre de la photo, à l'écran (la page peut être tournée). */
     private fun contour(x0: Float, y0: Float, x1: Float, y1: Float) = Path().apply {
@@ -241,10 +270,13 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     override fun onResolvePointerIcon(ev: MotionEvent, i: Int): PointerIcon? = when {
         e.photo == null || !souris(ev, i) || !permise(ev) -> super.onResolvePointerIcon(ev, i)
-        e.espace || e.outil == Outil.MAIN -> PointerIcon.getSystemIcon(context, if (deplace) PointerIcon.TYPE_GRABBING else PointerIcon.TYPE_GRAB)
+        e.espace || deplaceur() -> PointerIcon.getSystemIcon(context, if (deplace) PointerIcon.TYPE_GRABBING else PointerIcon.TYPE_GRAB)
         e.outil == Outil.TEXTE -> super.onResolvePointerIcon(ev, i)
         else -> PointerIcon.getSystemIcon(context, PointerIcon.TYPE_CROSSHAIR)
     }
+
+    /** Ces outils ne touchent pas la page : elle se déplace. */
+    private fun deplaceur() = e.outil == Outil.MAIN || e.outil == Outil.LUMIERE || e.outil == Outil.FILTRE
 
     private fun stylet(t: Int) = t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER
 
@@ -278,7 +310,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     prendre(ev, i, t)
                 } else if (tient >= 0 && stylet(ev.getToolType(tient))) {
                     // la paume pendant que le stylet travaille : ignorée
-                } else if (action == MotionEvent.ACTION_DOWN && (souris(ev, i) || (!styletVu && reglages[Reglages.Entree.DOIGT]) || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER || e.flottant != null)) {
+                } else if (action == MotionEvent.ACTION_DOWN && (souris(ev, i) || (!styletVu && reglages[Reglages.Entree.DOIGT]) || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER || e.flottant != null || e.recadre != null)) {
                     prendre(ev, i, t)
                 } else {
                     if (actif >= 0) lacher(false) // un deuxième doigt : c'était pour zoomer
@@ -398,7 +430,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     private fun prendre(ev: MotionEvent, i: Int, t: Int) {
         survol = null
-        if (e.outil == Outil.MAIN) { commencerDeplacement(ev, -1); return }
+        if (deplaceur()) { commencerDeplacement(ev, -1); return }
         if (e.occupe != null || (e.outil.onglet == Onglet.DESSIN && !e.crayons.pipette && !e.peutDessiner())) return
         actif = ev.getPointerId(i)
         requestUnbufferedDispatch(ev) // le trait suit la pointe au plus près
@@ -416,6 +448,15 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 dessiner(ev, i)
                 crayon?.rafraichir()
             }
+            Outil.RETOUCHE -> {
+                val p = versPhoto(px, py)
+                if (e.retouche == Retouche.TAMPON && (e.source == null || e.chercheSource || bouton)) { e.prendreSource(p[0], p[1]); actif = -1 }
+                else {
+                    crayon = e.retoucher(p[0], p[1])
+                    if (crayon == null) actif = -1 else { e.enTrait = true; dessiner(ev, i); crayon?.rafraichir() }
+                }
+            }
+            Outil.RECADRER -> e.recadre?.let { r -> prise = poignees(r).minBy { (_, q) -> hypot(q[0] - px, q[1] - py) }.let { (n, q) -> if (hypot(q[0] - px, q[1] - py) < 30 * dp) n else 16 } }
             Outil.PINCEAU -> { avantPeinture = e.choix!!.octets(); suivre(px, py, ev.getPressure(i), t) }
             Outil.SELECTION -> {
                 val f = e.flottant
@@ -488,6 +529,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     }
                 }
             }
+            Outil.RECADRER -> e.recadre?.let { r ->
+                val a = versPhoto(px, py); val b = versPhoto(x, y); val p = e.photo!!
+                e.recadre = if (prise == 16) r.deplacer(b[0] - a[0], b[1] - a[1], p.width, p.height) else r.tirer(prise, b[0], b[1], e.formeCadre, p.width, p.height)
+            }
             Outil.TEXTE -> if (bouge) e.texteMis?.let {
                 val a = versPhoto(px, py); val b = versPhoto(x, y)
                 e.texteMis = it.copy(x = it.x + b[0] - a[0], y = it.y + b[1] - a[1])
@@ -510,6 +555,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             crayon = null
             e.enTrait = false
             if (s == null) { if (bon) e.crayons.pipette = false }
+            else if (s is Pinceau) { if (bon) e.retoucheFinie(s.finir()) else e.renoncerRetouche() }
             else if (bon) e.traitFini(feuille!!, s.finir())
             else s.renoncer()
             prend = false
@@ -547,7 +593,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 if (e.flottant == null) { if (bon && bouge) e.couper(points) } else if (prise == 4 && bon && !bouge) e.poserFlottant()
                 prise = 0
             }
-            Outil.DESSIN, Outil.ESTOMPE, Outil.MAIN -> {}
+            Outil.RECADRER -> prise = 0
+            Outil.DESSIN, Outil.ESTOMPE, Outil.MAIN, Outil.LUMIERE, Outil.FILTRE, Outil.RETOUCHE -> {}
         }
         invalidate()
     }

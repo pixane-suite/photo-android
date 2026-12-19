@@ -56,8 +56,7 @@ class Principale : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        garde.etat.poserTexte()
-        garde.etat.sauver()
+        garde.etat.partir()
     }
 
     override fun onNewIntent(intent: Intent) {

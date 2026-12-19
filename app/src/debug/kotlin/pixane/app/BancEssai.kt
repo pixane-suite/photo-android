@@ -143,6 +143,70 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
 
     private fun angle(): Float { val a = t.versEcran(0f, 0f); val b = t.versEcran(1f, 0f); return (atan2(b[1] - a[1], b[0] - a[0]) * 180 / PI).toFloat() }
 
+    /** Les outils de l'onglet Photo, avec un trait de dessin qui doit suivre la photo. */
+    private suspend fun photo(stylet: Int) {
+        fun clair() = e.photo!!.reduite(64).let { b -> ImageBitmap(b).lire(0, 0, b.width, b.height).sumOf { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) } / (3f * b.width * b.height) }
+        fun point(x: Float, y: Float) = e.image().getPixel((x * (e.photo!!.width - 1)).toInt(), (y * (e.photo!!.height - 1)).toInt())
+        e.crayons.brosse = pixane.coeur.Brosse.FEUTRE
+        e.crayons.couleur = 0xD9428C
+        e.outil = Outil.DESSIN
+        mesurer("Trait repère") { trait((0..10).map { 0.1f + 0.1f * it / 10 to 0.2f }, stylet, 200) }
+        val depart = copie(); val l = e.photo!!.width; val h = e.photo!!.height
+        fun rose(c: Int) = (c shr 16 and 255) > (c shr 8 and 255) + 70 && (c shr 16 and 255) > (c and 255) + 30 // le feutre laisse voir un peu la photo
+        verifier("repère rose", rose(point(0.15f, 0.2f)))
+        e.outil = Outil.LUMIERE
+        val avant = clair()
+        mesurer("Lumière, 12 réglages") { for (i in 1..12) { e.regler(pixane.coeur.Reglage(lumiere = i / 20f, nettete = 0.5f)); delay(16) }; delay(400) }
+        verifier("montré sans toucher la photo", e.apercu != null && clair() == avant)
+        mesurer("Appliquer la lumière") { e.valider() }
+        verifier("plus clair (%.0f -> %.0f)".format(avant, clair()), clair() > avant + 15 && e.reglage.neutre)
+        e.annuler()
+        verifier("lumière annulée", copie().sameAs(depart))
+        e.outil = Outil.FILTRE
+        e.regler(FILTRES[8].second)
+        mesurer("Filtre gardé en changeant d'outil") { e.outil = Outil.MAIN }
+        verifier("noir et blanc, dessin en couleur", e.photo!!.getPixel(l / 2, h / 3).let { (it shr 16 and 255) == (it and 255) } && rose(point(0.15f, 0.2f)))
+        e.annuler()
+        verifier("filtre annulé", copie().sameAs(depart))
+        mesurer("Tourner") { e.tourner(90f) }
+        verifier("tournée, dessin avec", e.photo!!.width == h && e.photo!!.height == l && rose(point(0.8f, 0.15f)))
+        mesurer("Tourner dans l'autre sens") { e.tourner(-90f) }
+        verifier("revenue pareille", copie().sameAs(depart))
+        mesurer("Miroir") { e.miroir(true) }
+        verifier("retournée", rose(point(0.85f, 0.2f)))
+        repeat(3) { e.annuler() }
+        verifier("tout annulé", copie().sameAs(depart))
+        e.outil = Outil.RECADRER
+        delay(100)
+        mesurer("Tirer un coin") { trait((0..10).map { 1f - 0.5f * it / 10 to 1f - 0.5f * it / 10 }, stylet, 300) }
+        mesurer("Recadrer") { e.recadrer() }
+        verifier("moitié (${e.photo!!.width} × ${e.photo!!.height})", kotlin.math.abs(e.photo!!.width - l / 2) < 8 && kotlin.math.abs(e.photo!!.height - h / 2) < 8 && rose(point(0.3f, 0.4f)))
+        e.annuler()
+        verifier("cadre annulé", copie().sameAs(depart))
+        e.recadre = e.recadre!!.copy(angle = 6f)
+        mesurer("Redresser") { e.recadrer() }
+        verifier("couvre la page", listOf(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f).all { (x, y) -> e.photo!!.getPixel((x * (l - 1)).toInt(), (y * (h - 1)).toInt()) ushr 24 == 255 })
+        e.annuler()
+        e.outil = Outil.RETOUCHE
+        e.tailleRetouche = 260f
+        delay(100)
+        mesurer("Source du tampon") { trait(listOf(0.44f to 0.5f), stylet, 50) }
+        val modele = e.photo!!.getPixel((0.44f * l).toInt(), (0.5f * h).toInt())
+        mesurer("Tampon") { trait((0..20).map { 0.75f to 0.5f + 0.1f * it / 20 }, stylet, 400) }
+        val pose = e.photo!!.getPixel((0.75f * l).toInt(), (0.5f * h).toInt())
+        verifier("copié (%06X -> %06X)".format(modele and 0xFFFFFF, pose and 0xFFFFFF), (0..16 step 8).all { kotlin.math.abs((pose shr it and 255) - (modele shr it and 255)) < 60 } && !copie().sameAs(depart))
+        e.annuler()
+        verifier("tampon annulé", copie().sameAs(depart))
+        for (r in listOf(pixane.coeur.Retouche.FLOU, pixane.coeur.Retouche.NETTETE, pixane.coeur.Retouche.ECLAIRCIR, pixane.coeur.Retouche.ASSOMBRIR)) {
+            e.retouche = r
+            mesurer("Retouche ${r.name}") { trait((0..30).map { 0.3f + 0.3f * it / 30 to 0.6f }, stylet, 400) }
+            verifier("photo changée", !copie().sameAs(depart))
+            e.annuler()
+        }
+        verifier("retouches annulées", copie().sameAs(depart))
+        e.retouche = pixane.coeur.Retouche.TAMPON
+    }
+
     suspend fun jouer(tout: Boolean) {
         val doigt = MotionEvent.TOOL_TYPE_FINGER
         val stylet = MotionEvent.TOOL_TYPE_STYLUS
@@ -154,6 +218,8 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         val fichier = File(c.cacheDir, "banc.jpg")
         c.assets.open("banc.jpg").use { i -> fichier.outputStream().use { i.copyTo(it) } }
         mesurer("Ouvrir") { e.ouvrir(Uri.fromFile(fichier)) }
+        photo(stylet)
+        mesurer("Rouvrir la photo") { e.ouvrir(Uri.fromFile(fichier)) }
         if (tout) {
         mesurer("Onglet IA, regarder") { e.onglet = Onglet.IA }
         e.retirer = false
@@ -277,6 +343,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         e.outil = Outil.REMPLIR
         e.crayons.tolerance = 160
         mesurer("Remplir") { trait(listOf(0.65f to 0.55f), stylet, 50) }
+        noter("  départ %06X, alpha %s".format(e.photo!!.getPixel((0.65f * l1).toInt(), (0.55f * h1).toInt()) and 0xFFFFFF, listOf(0.65f to 0.55f, 0.75f to 0.65f, 0.5f to 0.6f, 0.9f to 0.6f).map { (x, y) -> e.dessin.lire((x * l1).toInt(), (y * h1).toInt(), 1, 1)[0] ushr 24 }))
         verifier("rempli dedans, pas dehors", peint(0.65f, 0.55f) && peint(0.75f, 0.65f) && !peint(0.5f, 0.6f) && !peint(0.9f, 0.6f))
         e.outil = Outil.ESTOMPE
         mesurer("Estompe") { trait((0..20).map { 0.75f + 0.1f * it / 20 to 0.55f }, stylet, 300) }

@@ -196,7 +196,7 @@ fun Ecran(e: Etat) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
-                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.crayons.symetrie}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
                     it.prendreClavier()
                     it.invalidate()
                 }
@@ -322,7 +322,10 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
 @Composable
 private fun Outils(e: Etat) {
     val liste = when (e.onglet) {
-        Onglet.PHOTO -> listOf(Triple(Outil.TEXTE, Traces.texte, R.string.texte))
+        Onglet.PHOTO -> listOf(
+            Triple(Outil.RECADRER, Traces.recadrer, R.string.recadrer), Triple(Outil.LUMIERE, Traces.soleil, R.string.lumiere), Triple(Outil.FILTRE, Traces.filtres, R.string.filtres),
+            Triple(Outil.RETOUCHE, Traces.tampon, R.string.retouche), Triple(Outil.TEXTE, Traces.texte, R.string.texte),
+        )
         Onglet.DESSIN -> emptyList()
         Onglet.IA -> listOf(
             Triple(Outil.TOUCHER, Traces.baguette, R.string.toucher), Triple(Outil.ENTOURER, Traces.lasso, R.string.entourer),
@@ -347,7 +350,11 @@ private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
             return@Column
         }
         if (e.onglet == Onglet.PHOTO) {
-            Titre(stringResource(if (e.outil == Outil.TEXTE) R.string.texte_titre else R.string.photo_titre))
+            Titre(stringResource(when (e.outil) {
+                Outil.TEXTE -> R.string.texte_titre; Outil.RECADRER -> R.string.recadrer; Outil.LUMIERE -> R.string.lumiere_titre; Outil.FILTRE -> R.string.filtres; Outil.RETOUCHE -> R.string.retouche
+                else -> R.string.photo_titre
+            }))
+            if (e.outil != Outil.TEXTE && e.outil != Outil.MAIN) { PanneauPhoto(e); return@Column }
             Text(stringResource(if (e.outil == Outil.TEXTE) R.string.aide_texte else R.string.aide_main), fontSize = 14.sp)
             if (e.outil == Outil.TEXTE) PanneauTexte(e) else Text(stringResource(R.string.aide_photo), fontSize = 13.sp, color = LocalCouleurs.current.discret)
             return@Column

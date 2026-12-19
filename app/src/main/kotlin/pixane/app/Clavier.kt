@@ -36,7 +36,7 @@ val RACCOURCIS = listOf(
     Raccourci("Ctrl + 0", R.string.ajuster, KeyEvent.KEYCODE_0), Raccourci("+  −", R.string.zoom),
     Raccourci("B", R.string.dessiner), Raccourci("E", R.string.gomme), Raccourci("I", R.string.pipette),
     Raccourci("U", R.string.estompe), Raccourci("G", R.string.remplir), Raccourci("F", R.string.formes), Raccourci("L", R.string.selection),
-    Raccourci("T", R.string.texte), Raccourci("H", R.string.main), Raccourci("[  ]", R.string.taille), Raccourci("F11", R.string.plein),
+    Raccourci("C", R.string.recadrer), Raccourci("M", R.string.lumiere), Raccourci("S", R.string.retouche), Raccourci("T", R.string.texte), Raccourci("H", R.string.main), Raccourci("[  ]", R.string.taille), Raccourci("F11", R.string.plein),
 )
 
 /**
@@ -67,7 +67,7 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
     }
     if (code == KeyEvent.KEYCODE_ESCAPE) { // jamais « quitter » : seulement renoncer à ce qui est en cours
         when {
-            e.texteMis != null || e.flottant != null -> e.annuler()
+            e.enAttente -> e.annuler()
             e.crayons.pipette -> e.crayons.pipette = false
             e.volet != null -> e.volet = null
             else -> e.plein = false
@@ -95,8 +95,16 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
         KeyEvent.KEYCODE_G -> e.outil = Outil.REMPLIR
         KeyEvent.KEYCODE_F -> e.outil = Outil.FORME
         KeyEvent.KEYCODE_L -> e.outil = Outil.SELECTION
-        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (e.flottant == null) return false else e.poserFlottant()
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> when {
+            e.flottant != null -> e.poserFlottant()
+            !e.reglage.neutre -> e.valider()
+            e.recadre != null && e.enAttente -> e.recadrer()
+            else -> return false
+        }
         KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> if (e.flottant == null) return false else e.supprimerFlottant()
+        KeyEvent.KEYCODE_C -> e.outil = Outil.RECADRER
+        KeyEvent.KEYCODE_M -> e.outil = Outil.LUMIERE
+        KeyEvent.KEYCODE_S -> e.outil = Outil.RETOUCHE
         KeyEvent.KEYCODE_T -> e.outil = Outil.TEXTE
         KeyEvent.KEYCODE_H -> e.outil = Outil.MAIN
         else -> return false
