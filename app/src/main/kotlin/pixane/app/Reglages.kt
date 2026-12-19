@@ -43,11 +43,11 @@ class Reglages(c: Context) {
         ICONES("taille_icones", listOf(20, 26, 32, 40), 26),
     }
 
-    /** Couleurs au choix : nuance du thème clair (texte blanc dessus), nuance du thème sombre. */
-    enum class Teinte(val nom: Int, val clair: Long, val sombre: Long) {
-        BORDEAUX(R.string.bordeaux, 0xFF8E1F3B, 0xFFC23A5B),
-        ROUGE(R.string.rouge, 0xFFC62828, 0xFFFF7F74),
-        ORANGE(R.string.orange, 0xFFB35400, 0xFFF0A04B),
+    /** Couleurs au choix, pour le thème clair puis sombre : la surface des boutons, et le trait (icônes, petits textes) qui doit rester lisible. */
+    enum class Teinte(val nom: Int, val clair: Long, val sombre: Long, val traitClair: Long = clair, val traitSombre: Long = sombre) {
+        BORDEAUX(R.string.bordeaux, 0xFF8E1F3B, 0xFF8E1F3B, traitSombre = 0xFFCF6A82),
+        ROUGE(R.string.rouge, 0xFFC62828, 0xFFD32F2F, traitSombre = 0xFFFF7F74),
+        ORANGE(R.string.orange, 0xFFFF7010, 0xFFFF7010, traitClair = 0xFFC24E00), // orange choisi par Christophe
         VERT(R.string.vert, 0xFF2E7D32, 0xFF6CC070),
         TURQUOISE(R.string.turquoise, 0xFF00796B, 0xFF4DC0B1),
         BLEU(R.string.bleu, 0xFF0F6CBD, 0xFF4A9FE8),

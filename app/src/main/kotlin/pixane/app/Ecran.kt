@@ -45,7 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 class Couleurs(
     val fond: Color, val panneau: Color, val bordure: Color, val texte: Color, val discret: Color, val pastille: Color,
-    val canevas: Color, val accent: Color, val accentTexte: Color, val accentDoux: Color,
+    val canevas: Color, val accent: Color, val accentTexte: Color, val accentDoux: Color, val trait: Color = accent,
 )
 
 private val Clair = Couleurs(
@@ -68,10 +68,11 @@ fun Theme(f: @Composable () -> Unit) {
     val accent = Color(if (sombre) teinte.sombre else teinte.clair)
     val k = Couleurs(
         b.fond, b.panneau, b.bordure, b.texte, b.discret, b.pastille, b.canevas,
-        accent, if (accent.luminance() < 0.2f) Color.White else Sombre.accentTexte, lerp(b.panneau, accent, if (sombre) 0.28f else 0.16f),
+        accent, if (accent.luminance() < 0.2f) Color.White else Sombre.accentTexte, lerp(b.panneau, accent, if (sombre) 0.4f else 0.16f),
+        Color(if (sombre) teinte.traitSombre else teinte.traitClair),
     )
     val m = (if (sombre) darkColorScheme() else lightColorScheme()).copy(
-        primary = k.accent, onPrimary = k.accentTexte, surface = k.panneau, onSurface = k.texte,
+        primary = k.trait, onPrimary = if (k.trait.luminance() < 0.2f) Color.White else Sombre.accentTexte, surface = k.panneau, onSurface = k.texte,
         secondaryContainer = k.accentDoux, onSecondaryContainer = k.texte, surfaceTint = k.accent, // sinon le mauve de Material (curseurs)
         surfaceContainerHigh = k.panneau, surfaceContainer = k.panneau, onSurfaceVariant = k.discret,
     )
@@ -89,7 +90,7 @@ fun Icone(t: Pair<String, String>, cote: Int = LocalIcones.current) {
         scale(size.width / 24f, pivot = Offset.Zero) {
             val s = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             drawPath(a, k.texte, style = s)
-            b?.let { drawPath(it, k.accent, style = s) }
+            b?.let { drawPath(it, k.trait, style = s) }
         }
     }
 }
@@ -133,6 +134,12 @@ fun Pastille(t: String, choisi: Boolean, actif: Boolean = true, f: () -> Unit) {
 }
 
 @Composable
+fun Curseur(v: Float, f: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>) {
+    val k = LocalCouleurs.current
+    Slider(v, f, valueRange = valueRange, colors = SliderDefaults.colors(thumbColor = k.accent, activeTrackColor = k.accent))
+}
+
+@Composable
 private fun Titre(t: String) =
     Text(t, color = LocalCouleurs.current.discret, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 
@@ -159,7 +166,7 @@ fun Ecran(e: Etat) {
             Box(Modifier.weight(1f).fillMaxHeight().background(k.canevas).clipToBounds(), Alignment.Center) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
-                    it.accent = k.accent.toArgb()
+                    it.accent = k.trait.toArgb()
                     it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.texteMis}".let { _ -> "photo" }
                     it.invalidate()
                 }
@@ -270,7 +277,7 @@ private fun Choix(e: Etat, libre: Boolean) {
     }
     if (e.outil == Outil.PINCEAU) {
         Text("${stringResource(R.string.taille)} : ${e.taille.toInt()}", fontSize = 14.sp)
-        Slider(e.taille, { e.taille = it }, valueRange = 8f..160f)
+        Curseur(e.taille, { e.taille = it }, valueRange = 8f..160f)
     }
     Pastille(stringResource(R.string.vider), false, libre && e.aChoix) { e.vider() }
 }

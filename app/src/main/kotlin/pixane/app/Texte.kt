@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -93,9 +92,9 @@ fun PanneauTexte(e: Etat) {
     }
     val grand = max(photo.width, photo.height)
     Text("${stringResource(R.string.taille)} : ${t.taille.toInt()} px", fontSize = 14.sp)
-    Slider(t.taille, { e.texteMis = t.copy(taille = it) }, valueRange = grand / 100f..grand / 4f)
+    Curseur(t.taille, { e.texteMis = t.copy(taille = it) }, valueRange = grand / 100f..grand / 4f)
     Text("${stringResource(R.string.angle)} : ${t.angle.toInt()}°", fontSize = 14.sp)
-    Slider(t.angle, { e.texteMis = t.copy(angle = if (abs(it) < 3) 0f else it) }, valueRange = -180f..180f)
+    Curseur(t.angle, { e.texteMis = t.copy(angle = if (abs(it) < 3) 0f else it) }, valueRange = -180f..180f)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pastille(stringResource(R.string.poser), true, t.texte.isNotBlank()) { e.poserTexte() }
         Pastille(stringResource(R.string.enlever), false) { e.texteMis = null }
