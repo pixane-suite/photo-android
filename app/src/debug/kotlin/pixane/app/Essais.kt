@@ -1,12 +1,16 @@
 package pixane.app
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -55,19 +59,23 @@ import kotlin.math.sin
 fun Essais(contenu: @Composable () -> Unit) {
     val activite = LocalContext.current as Activity
     var image by remember { mutableStateOf<Bitmap?>(null) }
+    var attente by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         contenu()
         val b = image
-        if (b == null) Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 52.dp)) {
-            Pastille("Capture", true) { photographier(activite) { image = it } }
+        if (attente) LaunchedEffect(Unit) {
+            repeat(3) { withFrameNanos { } } // le temps que le bouton disparaisse de l'image
+            photographier(activite) { image = it; attente = false }
+        } else if (b == null) Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 52.dp)) {
+            Pastille("Capture", true) { attente = true }
         } else Annoter(b) { image = null }
     }
 }
 
-private fun photographier(a: Activity, f: (Bitmap) -> Unit) {
+private fun photographier(a: Activity, f: (Bitmap?) -> Unit) {
     val v = a.window.decorView
     val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-    PixelCopy.request(a.window, b, { if (it == PixelCopy.SUCCESS) f(b) else Toast.makeText(a, "Capture ratée ($it)", Toast.LENGTH_LONG).show() }, Handler(Looper.getMainLooper()))
+    PixelCopy.request(a.window, b, { f(if (it == PixelCopy.SUCCESS) b else null); if (it != PixelCopy.SUCCESS) Toast.makeText(a, "Capture ratée ($it)", Toast.LENGTH_LONG).show() }, Handler(Looper.getMainLooper()))
 }
 
 private enum class Genre(val nom: String) { CADRE("Cadre"), ROND("Rond"), FLECHE("Flèche"), TRAIT("Trait"), NUMERO("Numéro"), TEXTE("Texte") }
@@ -119,6 +127,14 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
     var taille by remember { mutableStateOf(IntSize(1, 1)) }
     var texteEn by remember { mutableStateOf<Offset?>(null) }
     var remarque by remember { mutableStateOf("") }
+    val reglages = remember { c.getSharedPreferences("captures", android.content.Context.MODE_PRIVATE) }
+    var mail by remember { mutableStateOf(reglages.getString("mail", "")!!) } // gardée sur la tablette seulement, jamais dans le code
+    var demander by remember { mutableStateOf(false) }
+    fun envoyer() {
+        val f = enregistrer(c, b, formes, e, remarque) ?: return
+        envoyerMail(c, f, mail, remarque)
+        fermer()
+    }
     BackHandler { fermer() }
 
     val echelle = min(taille.width / b.width.toFloat(), taille.height / b.height.toFloat())
@@ -173,8 +189,21 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
         Row(Modifier.fillMaxWidth().imePadding().padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             OutlinedTextField(remarque, { remarque = it }, Modifier.weight(1f), placeholder = { Text("Remarque (facultatif)") })
             Pastille("Abandonner", false, f = fermer)
-            Pastille("Enregistrer", true) { if (enregistrer(c, b, formes, e, remarque)) fermer() }
+            Pastille("Enregistrer", false) { if (enregistrer(c, b, formes, e, remarque) != null) fermer() }
+            if (mail.isNotEmpty()) Pastille("Adresse", false) { demander = true }
+            Pastille("Enregistrer et envoyer", true) { if (mail.isEmpty()) demander = true else envoyer() }
         }
+    }
+
+    if (demander) {
+        var t by remember { mutableStateOf(mail) }
+        val bonne = android.util.Patterns.EMAIL_ADDRESS.matcher(t.trim()).matches()
+        AlertDialog(
+            { demander = false },
+            { TextButton({ mail = t.trim(); reglages.edit().putString("mail", mail).apply(); demander = false }, enabled = bonne) { Text("Garder") } },
+            title = { Text("Envoyer les captures à") },
+            text = { OutlinedTextField(t, { t = it }, singleLine = true, placeholder = { Text("adresse mail") }) },
+        )
     }
 
     texteEn?.let { o ->
@@ -187,7 +216,7 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
     }
 }
 
-private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Forme>, e: Float, remarque: String): Boolean = try {
+private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Forme>, e: Float, remarque: String): File? = try {
     val d = File(c.getExternalFilesDir(null), "captures")
     d.mkdirs()
     val nom = "capture-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
@@ -196,9 +225,27 @@ private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Form
     File(d, "$nom.png").outputStream().use { check(s.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     if (remarque.isNotBlank()) File(d, "$nom.txt").writeText(remarque)
     Toast.makeText(c, "$nom enregistrée", Toast.LENGTH_SHORT).show()
-    true
+    File(d, "$nom.png")
 } catch (x: Exception) {
     Log.e("Pixane", "capture", x)
     Toast.makeText(c, "Pas enregistrée : ${x.message}", Toast.LENGTH_LONG).show()
-    false
+    null
+}
+
+/** Ouvre l'application de mail, tout rempli : il reste à toucher « Envoyer » (aucun mot de passe dans Pixane). */
+private fun envoyerMail(c: android.content.Context, f: File, adresse: String, remarque: String) {
+    val uri = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".captures", f)
+    val i = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_EMAIL, arrayOf(adresse))
+        putExtra(Intent.EXTRA_SUBJECT, "Pixane Photo, essai : ${f.nameWithoutExtension}")
+        putExtra(Intent.EXTRA_TEXT, remarque + "\n\n${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri(f.name, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) // seulement les applications de mail
+    }
+    try { c.startActivity(i) } catch (_: ActivityNotFoundException) {
+        Toast.makeText(c, "Aucune application de mail ici : la capture est gardée sur l'appareil.", Toast.LENGTH_LONG).show()
+    }
 }
