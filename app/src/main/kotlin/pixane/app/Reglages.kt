@@ -1,0 +1,76 @@
+package pixane.app
+
+import android.content.Context
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+
+/** Taille des icônes, en dp. */
+val LocalIcones = staticCompositionLocalOf { 26 }
+
+/** Tailles de l'affichage, gardées sur la tablette. */
+class Reglages(c: Context) {
+    private val p = c.getSharedPreferences("reglages", Context.MODE_PRIVATE)
+
+    enum class Taille(val cle: String, val valeurs: List<Int>, val normale: Int) {
+        INTERFACE("echelle_interface", listOf(75, 85, 100, 115, 125, 150, 175, 200), 100),
+        TEXTE("echelle_texte", listOf(80, 90, 100, 115, 130, 150), 100),
+        ICONES("taille_icones", listOf(20, 26, 32, 40), 26),
+    }
+
+    operator fun get(t: Taille) = p.getInt(t.cle, t.normale).let { v -> if (v in t.valeurs) v else t.normale }
+    operator fun set(t: Taille, v: Int) = p.edit().putInt(t.cle, v).apply()
+    fun normal() = p.edit().apply { Taille.entries.forEach { remove(it.cle) } }.apply()
+    val changes get() = Taille.entries.any { this[it] != it.normale }
+
+    /** Ce que l'écran doit croire : points plus gros ou plus petits, en plus de la taille de texte choisie dans Android. */
+    fun configuration(base: Configuration) = Configuration().apply {
+        densityDpi = (base.densityDpi * this@Reglages[Taille.INTERFACE] / 100f).roundToInt()
+        fontScale = base.fontScale * this@Reglages[Taille.TEXTE] / 100f
+    }
+}
+
+@Composable
+private fun Ligne(nom: String, valeur: String, moins: (() -> Unit)?, plus: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Text(nom, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+        Pastille("−", false, moins != null) { moins?.invoke() }
+        Text(valeur, Modifier.widthIn(min = 64.dp), textAlign = TextAlign.Center)
+        Pastille("+", false, plus != null) { plus?.invoke() }
+    }
+}
+
+/** changer : appelé après chaque changement, pour redessiner tout l'écran à la nouvelle taille. */
+@Composable
+fun FenetreTailles(r: Reglages, changer: () -> Unit, fermer: () -> Unit) {
+    AlertDialog(
+        fermer,
+        { TextButton(fermer) { Text(stringResource(R.string.fermer)) } },
+        dismissButton = if (!r.changes) null else ({ TextButton({ r.normal(); changer() }) { Text(stringResource(R.string.tailles_normales)) } }),
+        title = { Text(stringResource(R.string.affichage)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+                for ((t, nom) in listOf(Reglages.Taille.INTERFACE to R.string.taille_interface, Reglages.Taille.TEXTE to R.string.taille_texte, Reglages.Taille.ICONES to R.string.taille_icones)) {
+                    val i = t.valeurs.indexOf(r[t])
+                    fun aller(k: Int): (() -> Unit)? = t.valeurs.getOrNull(k)?.let { v -> { r[t] = v; changer() } }
+                    Ligne(stringResource(nom), if (t == Reglages.Taille.ICONES) "${i + 1} / ${t.valeurs.size}" else "${r[t]} %", aller(i - 1), aller(i + 1))
+                }
+                Text(stringResource(R.string.aide_tailles), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+            }
+        },
+    )
+}

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -71,12 +73,12 @@ fun Theme(f: @Composable () -> Unit) {
         surfaceContainerHigh = k.panneau, surfaceContainer = k.panneau, onSurfaceVariant = k.discret,
     )
     MaterialTheme(colorScheme = m) {
-        CompositionLocalProvider(LocalCouleurs provides k, LocalContentColor provides k.texte, content = f)
+        CompositionLocalProvider(LocalIcones provides Reglages(c)[Reglages.Taille.ICONES], LocalCouleurs provides k, LocalContentColor provides k.texte, content = f)
     }
 }
 
 @Composable
-fun Icone(t: Pair<String, String>, cote: Int = 26) {
+fun Icone(t: Pair<String, String>, cote: Int = LocalIcones.current) {
     val k = LocalCouleurs.current
     val a = remember(t) { PathParser().parsePathString(t.first).toPath() }
     val b = remember(t) { if (t.second.isEmpty()) null else PathParser().parsePathString(t.second).toPath() }
@@ -134,10 +136,13 @@ private fun Titre(t: String) =
 @Composable
 fun Ecran(e: Etat) {
     val k = LocalCouleurs.current
-    val activite = LocalContext.current as? ComponentActivity
+    val contexte = LocalContext.current
+    val activite = contexte as? ComponentActivity
     var question by remember { mutableStateOf<(() -> Unit)?>(null) }
     var quitter by remember { mutableStateOf(false) }
     var mesures by remember { mutableStateOf(false) }
+    var tailles by rememberSaveable { mutableStateOf(false) } // reste ouverte quand l'écran est redessiné
+    val reglages = remember { Reglages(contexte) }
     var toile by remember { mutableStateOf<Toile?>(null) }
     val choisir = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) e.ouvrir(it) }
     val ouvrir = { choisir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
@@ -145,7 +150,7 @@ fun Ecran(e: Etat) {
     BackHandler(e.modifie) { quitter = true; question = { activite?.finish() } }
 
     Column(Modifier.fillMaxSize().background(k.fond).safeDrawingPadding()) {
-        Barre(e, demander, { toile?.voirAvant = it }) { mesures = true }
+        Barre(e, demander, { toile?.voirAvant = it }, { tailles = true }) { mesures = true }
         Row(Modifier.weight(1f)) {
             Outils(e)
             Box(Modifier.weight(1f).fillMaxHeight().background(k.canevas).clipToBounds(), Alignment.Center) {
@@ -175,6 +180,7 @@ fun Ecran(e: Etat) {
             text = { Text(stringResource(R.string.quitter_texte)) },
         )
     }
+    if (tailles) FenetreTailles(reglages, { activite?.recreate() }) { tailles = false }
     if (mesures) AlertDialog(
         { mesures = false }, { TextButton({ mesures = false }) { Text(stringResource(R.string.fermer)) } },
         title = { Text(stringResource(R.string.mesures)) },
@@ -183,7 +189,7 @@ fun Ecran(e: Etat) {
 }
 
 @Composable
-private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, mesures: () -> Unit) {
+private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, tailles: () -> Unit, mesures: () -> Unit) {
     var format by remember { mutableStateOf(false) }
     val libre = e.occupe == null
     val photo = e.photo != null
@@ -202,12 +208,13 @@ private fun Barre(e: Etat, ouvrir: () -> Unit, voirAvant: (Boolean) -> Unit, mes
         Spacer(Modifier.weight(1f))
         val nom = stringResource(R.string.comparer)
         Box(
-            Modifier.size(52.dp).alpha(if (photo) 1f else 0.35f).semantics { contentDescription = nom }.pointerInput(Unit) {
+            Modifier.size((LocalIcones.current + 26).dp).alpha(if (photo) 1f else 0.35f).semantics { contentDescription = nom }.pointerInput(Unit) {
                 detectTapGestures(onPress = { voirAvant(true); tryAwaitRelease(); voirAvant(false) })
             },
             Alignment.Center,
         ) { Icone(Traces.oeil) }
         Bouton(Traces.ajuster, stringResource(R.string.ajuster), photo) { e.ajuster++ }
+        Bouton(Traces.tailles, stringResource(R.string.affichage), f = tailles)
         Bouton(Traces.montre, stringResource(R.string.mesures), f = mesures)
     }
 }
@@ -219,7 +226,7 @@ private fun Outils(e: Etat) {
         Triple(Outil.PINCEAU, Traces.pinceau, R.string.pinceau),
         Triple(Outil.TEXTE, Traces.texte, R.string.texte), Triple(Outil.MAIN, Traces.main, R.string.main),
     )
-    Column(Modifier.width(84.dp).fillMaxHeight().padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+    Column(Modifier.widthIn(min = 84.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         for ((o, t, n) in liste) Bouton(t, stringResource(n), choisi = e.outil == o, legende = true) { e.outil = o }
     }
 }
@@ -228,7 +235,7 @@ private fun Outils(e: Etat) {
 private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
     val libre = e.occupe == null
     Column(
-        Modifier.width(290.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(10.dp),
+        Modifier.width(minOf(290, LocalConfiguration.current.screenWidthDp * 100 / (Reglages(LocalContext.current)[Reglages.Taille.INTERFACE]) * 2 / 5).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(10.dp),
     ) {
         essai() // en haut : toujours visible
         Titre(stringResource(if (e.outil == Outil.TEXTE) R.string.texte_titre else R.string.choix))

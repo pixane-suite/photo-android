@@ -60,6 +60,12 @@
     <string name="continuer">Ouvrir</string>
     <string name="mesures">Temps mesurés</string>
     <string name="fermer">Fermer</string>
+    <string name="affichage">Taille de l\'affichage</string>
+    <string name="taille_interface">Toute l\'interface</string>
+    <string name="taille_texte">Texte</string>
+    <string name="taille_icones">Icônes</string>
+    <string name="tailles_normales">Tailles normales</string>
+    <string name="aide_tailles">Appliqué tout de suite et gardé. La photo, elle, ne change pas.</string>
     <string name="aucune">Rien de mesuré pour l\'instant.</string>
     <string name="jpeg">JPEG (fichier léger)</string>
     <string name="png">PNG (sans perte)</string>

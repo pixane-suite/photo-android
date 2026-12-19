@@ -8,3 +8,4 @@ local.properties
 JOURNAL.md
 CLAUDE.md
 sorties/
+__pycache__/

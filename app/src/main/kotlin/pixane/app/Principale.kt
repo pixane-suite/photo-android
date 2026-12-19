@@ -1,6 +1,7 @@
 package pixane.app
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,12 @@ class Garde(a: Application) : AndroidViewModel(a) { val etat = Etat(a) }
 
 class Principale : ComponentActivity() {
     private val garde: Garde by viewModels()
+
+    /** Tailles choisies : pour toute l'application, petites fenêtres et menus compris. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        applyOverrideConfiguration(Reglages(base).configuration(base.resources.configuration))
+    }
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)

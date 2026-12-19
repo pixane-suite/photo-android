@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- aucune permission : ni Internet, ni accès à toutes les photos ; tablettes seulement (600 dp et plus) -->
+    <!-- ONNX Runtime les ajoute de lui-même : retirées, tout est calculé sur la tablette -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <supports-screens android:smallScreens="false" android:normalScreens="false" android:largeScreens="true" android:xlargeScreens="true" android:requiresSmallestWidthDp="600" />
     <application android:label="@string/app" android:icon="@mipmap/icone" android:largeHeap="true" android:allowBackup="false" android:supportsRtl="true" android:theme="@style/Pixane">

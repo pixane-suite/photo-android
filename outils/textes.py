@@ -71,6 +71,13 @@ TEXTES = [  # nom, anglais, français
     ("continuer", "Open", "Ouvrir"),
     ("mesures", "Measured times", "Temps mesurés"),
     ("fermer", "Close", "Fermer"),
+    ("affichage", "Display size", "Taille de l'affichage"),
+    ("taille_interface", "Whole interface", "Toute l'interface"),
+    ("taille_texte", "Text", "Texte"),
+    ("taille_icones", "Icons", "Icônes"),
+    ("tailles_normales", "Normal sizes", "Tailles normales"),
+    ("aide_tailles", "Applied at once and kept. The photo itself does not change.",
+     "Appliqué tout de suite et gardé. La photo, elle, ne change pas."),
     ("aucune", "Nothing measured yet.", "Rien de mesuré pour l'instant."),
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
@@ -118,6 +125,7 @@ def icones():
         sortie.append(f'    val {nom} = "{" ".join(noir)}" to\n        "{" ".join(accent)}"')
     sortie.append('    val oeil = "M2.5 12C4.5 7.8 8 5.5 12 5.5s7.5 2.3 9.5 6.5c-2 4.2-5.5 6.5-9.5 6.5S4.5 16.2 2.5 12z" to\n'
                   '        "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z"')
+    sortie.append('    val tailles = "M3 18.5 8.5 5 14 18.5M5 14h7" to "M18 7v11M15.3 9.7 18 7l2.7 2.7M15.3 15.3 18 18l2.7-2.7"')
     sortie.append('    val montre = "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M9.5 2.5h5" to "M12 8.5V13l3 2"')
     (APP / "kotlin/pixane/app/Traces.kt").write_text("\n".join(sortie + ["}"]) + "\n", encoding="utf-8", newline="\n")
 
