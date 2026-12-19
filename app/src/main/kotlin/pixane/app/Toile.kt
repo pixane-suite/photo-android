@@ -17,7 +17,7 @@ import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.View
 import pixane.coeur.Point
-import pixane.coeur.Crayon
+import pixane.coeur.Trait
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -77,6 +77,11 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     init { e.zoomer = { f -> if (e.photo != null) zoomer(width / 2f, height / 2f, width / 2f, height / 2f, f) } }
 
+    init { isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false }
+
+    /** Sans rien qui tienne le clavier, Android garde pour lui la première touche Entrée, Espace ou Page haut / bas. */
+    fun prendreClavier() { if (e.photo != null && rootView.findFocus() == null) requestFocus() }
+
     private var styletVu = false
     private var actif = -1 // le pointeur qui tient l'outil
     private var enlever = false
@@ -86,7 +91,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private var departX = 0f
     private var departY = 0f
     private var bouge = false
-    private var crayon: Crayon? = null
+    private var crayon: Trait? = null
+    private var maj = false // touche Maj tenue : formes régulières
+    private var prise = 0 // morceau flottant : 1 déplacer, 2 agrandir, 3 tourner, 4 à côté
+    private val plein2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; setShadowLayer(3 * resources.displayMetrics.density, 0f, 0f, Color.BLACK) }
     private var feuille: Dessin? = null // là où le trait en cours se dessine
     private var prend = false // pipette en cours
     private var graine = 0
@@ -156,12 +164,30 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             m.setScale(b.width / k.width.toFloat(), b.height / k.height.toFloat())
             c.drawBitmap(k, m, voile)
         }
+        if (!voirAvant) e.flottant?.let { c.save(); c.clipRect(0, 0, b.width, b.height); it.dessiner(c); c.restore() }
         e.texteMis?.dessiner(c)
         c.restore() // à partir d'ici : en points de l'écran
         e.texteMis?.let {
             val r = it.place()
             trait.color = accent
             c.drawPath(contour(r.left, r.top, r.right, r.bottom), trait)
+        }
+        e.flottant?.let { f ->
+            trait.color = accent
+            c.drawPath(Path().apply {
+                for ((i, p) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f).withIndex()) { val q = ici(f, p.first, p.second); if (i == 0) moveTo(q[0], q[1]) else lineTo(q[0], q[1]) }
+                close()
+            }, trait)
+            val t = poigneeTour(f)
+            val coin = ici(f, 1f, 1f)
+            for (p in listOf(coin, t)) { c.drawCircle(p[0], p[1], 11 * dp, plein2); plein.color = accent; c.drawCircle(p[0], p[1], if (p === t) 4 * dp else 7 * dp, plein) }
+        }
+        if (e.onglet == Onglet.DESSIN && !voirAvant) for (a in e.crayons.symetrie.axes) {
+            val r = a * PI.toFloat() / 180; val g = hypot(b.width.toFloat(), b.height.toFloat())
+            val p = ecran(b.width / 2f - g * cos(r), b.height / 2f - g * sin(r)); val q = ecran(b.width / 2f + g * cos(r), b.height / 2f + g * sin(r))
+            trait.color = accent; trait.alpha = 110
+            c.drawLine(p[0], p[1], q[0], q[1], trait)
+            trait.alpha = 255
         }
         if (!tour.isEmpty) { trait.color = accent; c.drawPath(tour, trait) }
         if (prend) {
@@ -174,11 +200,19 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         survol?.let {
             val r = when {
                 e.outil == Outil.PINCEAU -> e.taille * dp / 2
-                e.outil == Outil.DESSIN && !e.crayons.pipette -> max(2 * dp, e.crayons.points(e.dessin, e.crayons.gomme || gommeSurvol) * zoom / 2)
+                (e.outil == Outil.DESSIN && !e.crayons.pipette) || e.outil == Outil.ESTOMPE -> max(2 * dp, e.crayons.points(e.dessin, e.crayons.gomme || gommeSurvol) * zoom / 2)
                 else -> 5 * dp
             }
             c.drawCircle(it[0], it[1], r, rond)
         }
+    }
+
+    /** Un point du morceau flottant, à l'écran (voir Flottant.place). */
+    private fun ici(f: Flottant, u: Float, v: Float) = f.place(u, v).let { ecran(it[0], it[1]) }
+    private fun poigneeTour(f: Flottant): FloatArray {
+        val h = ici(f, 0f, -1f); val m = ecran(f.x, f.y)
+        val l = max(1f, hypot(h[0] - m[0], h[1] - m[1]))
+        return floatArrayOf(h[0] + (h[0] - m[0]) / l * 40 * dp, h[1] + (h[1] - m[1]) / l * 40 * dp)
     }
 
     /** Un cadre de la photo, à l'écran (la page peut être tournée). */
@@ -225,11 +259,13 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             else -> ev.actionMasked
         }
         val i = ev.actionIndex
+        maj = ev.metaState and KeyEvent.META_SHIFT_ON != 0
         if (action == MotionEvent.ACTION_DOWN && souris(ev, 0)) {
             if (!permise(ev)) return false
             if (gestePave(ev) || e.espace || ev.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { commencerDeplacement(ev, -1); return true }
         }
         noterTouches(ev, action, i)
+        if (action == MotionEvent.ACTION_DOWN) prendreClavier()
         if (action == MotionEvent.ACTION_DOWN) e.volet = null // toucher la page referme ce qui est ouvert
         when (action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -242,7 +278,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     prendre(ev, i, t)
                 } else if (tient >= 0 && stylet(ev.getToolType(tient))) {
                     // la paume pendant que le stylet travaille : ignorée
-                } else if (action == MotionEvent.ACTION_DOWN && (souris(ev, i) || (!styletVu && reglages[Reglages.Entree.DOIGT]) || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER)) {
+                } else if (action == MotionEvent.ACTION_DOWN && (souris(ev, i) || (!styletVu && reglages[Reglages.Entree.DOIGT]) || e.outil == Outil.TEXTE || e.outil == Outil.TOUCHER || e.flottant != null)) {
                     prendre(ev, i, t)
                 } else {
                     if (actif >= 0) lacher(false) // un deuxième doigt : c'était pour zoomer
@@ -363,7 +399,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private fun prendre(ev: MotionEvent, i: Int, t: Int) {
         survol = null
         if (e.outil == Outil.MAIN) { commencerDeplacement(ev, -1); return }
-        if (e.occupe != null || (e.outil == Outil.DESSIN && !e.crayons.pipette && !e.peutDessiner())) return
+        if (e.occupe != null || (e.outil.onglet == Onglet.DESSIN && !e.crayons.pipette && !e.peutDessiner())) return
         actif = ev.getPointerId(i)
         requestUnbufferedDispatch(ev) // le trait suit la pointe au plus près
         val bouton = ev.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0
@@ -373,14 +409,27 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         bouge = false
         largeur = 0f
         when (e.outil) {
-            Outil.DESSIN -> {
+            Outil.DESSIN, Outil.ESTOMPE -> {
                 val efface = e.crayons.gomme || t == MotionEvent.TOOL_TYPE_ERASER || bouton
                 if (e.crayons.pipette) prend = true
-                else { feuille = e.dessin; crayon = e.crayons.crayon(e.dessin, efface, ++graine, e.calques[e.actif].verrou); e.enTrait = true }
+                else { feuille = e.dessin; crayon = e.crayons.trait(e.dessin, efface, ++graine, e.calques[e.actif].verrou); e.enTrait = true }
                 dessiner(ev, i)
                 crayon?.rafraichir()
             }
             Outil.PINCEAU -> { avantPeinture = e.choix!!.octets(); suivre(px, py, ev.getPressure(i), t) }
+            Outil.SELECTION -> {
+                val f = e.flottant
+                if (f == null) { tour.reset(); tour.moveTo(px, py); points.clear(); points.add(versPhoto(px, py)) }
+                else {
+                    val c = ici(f, 1f, 1f); val r = poigneeTour(f); val p = versPhoto(px, py)
+                    prise = when {
+                        hypot(px - r[0], py - r[1]) < 28 * dp -> 3
+                        hypot(px - c[0], py - c[1]) < 28 * dp -> 2
+                        f.dedans(p[0], p[1]) -> 1
+                        else -> 4
+                    }
+                }
+            }
             Outil.ENTOURER -> { tour.reset(); tour.moveTo(px, py); points.clear(); points.add(versPhoto(px, py)) }
             else -> {}
         }
@@ -398,7 +447,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (s != null) {
             // tenu normalement (moins de 35° de la verticale) : droit ; presque couché (75°) : à plat
             val incline = if (stylet(t)) ((penche * 180 / PI.toFloat() - 35) / 40).coerceIn(0f, 1f) else 0f
-            s.point(p[0], p[1], if (stylet(t)) pression else 0.6f, incline, sens - (90 + angle) * PI.toFloat() / 180)
+            s.point(p[0], p[1], if (stylet(t)) e.crayons.pression(pression) else 0.6f, incline, sens - (90 + angle) * PI.toFloat() / 180)
         } else if (p[0] >= 0 && p[1] >= 0 && p[0] < e.dessin.l && p[1] < e.dessin.h) {
             e.crayons.couleur = e.couleurA(p[0].toInt(), p[1].toInt())
         }
@@ -420,6 +469,25 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 Canvas(k).drawLine(a[0] * q, a[1] * q, b[0] * q + 0.01f, b[1] * q, peint)
             }
             Outil.ENTOURER -> { tour.lineTo(x, y); points.add(versPhoto(x, y)) }
+            Outil.FORME -> if (bouge) {
+                tour.reset()
+                forme(x, y).forEachIndexed { i, (a, b) -> val q = ecran(a, b); if (i == 0) tour.moveTo(q[0], q[1]) else tour.lineTo(q[0], q[1]) }
+            }
+            Outil.SELECTION -> {
+                val f = e.flottant
+                if (f == null) { tour.lineTo(x, y); points.add(versPhoto(x, y)) }
+                else {
+                    val a = versPhoto(px, py); val b = versPhoto(x, y)
+                    when (prise) {
+                        1 -> e.flottant = f.copy(x = f.x + b[0] - a[0], y = f.y + b[1] - a[1])
+                        2 -> e.flottant = f.copy(echelle = (f.echelle * hypot(b[0] - f.x, b[1] - f.y) / max(1f, hypot(a[0] - f.x, a[1] - f.y))).coerceIn(0.02f, 20f))
+                        3 -> {
+                            val t = f.angle + (atan2(b[1] - f.y, b[0] - f.x) - atan2(a[1] - f.y, a[0] - f.x)) * 180 / PI.toFloat()
+                            e.flottant = f.copy(angle = t - 360 * round(t / 360))
+                        }
+                    }
+                }
+            }
             Outil.TEXTE -> if (bouge) e.texteMis?.let {
                 val a = versPhoto(px, py); val b = versPhoto(x, y)
                 e.texteMis = it.copy(x = it.x + b[0] - a[0], y = it.y + b[1] - a[1])
@@ -428,6 +496,11 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         }
         if (e.outil == Outil.TEXTE && !bouge) return // petit tremblement : on part du premier point
         px = x; py = y
+    }
+
+    private fun forme(x: Float, y: Float): List<Pair<Float, Float>> {
+        val a = versPhoto(departX, departY); val b = versPhoto(x, y)
+        return e.crayons.forme.points(a[0], a[1], b[0], b[1], e.crayons.regulier || maj)
     }
 
     private fun lacher(bon: Boolean) {
@@ -464,7 +537,17 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 if (p[0] in 0f..b.width.toFloat() && p[1] in 0f..b.height.toFloat())
                     e.texteMis = t?.copy(x = p[0], y = p[1]) ?: TexteMis("", p[0], p[1], max(b.width, b.height) / 16f)
             }
-            Outil.DESSIN, Outil.MAIN -> {}
+            Outil.REMPLIR -> if (bon && !bouge) {
+                val p = versPhoto(departX, departY)
+                if (p[0] >= 0 && p[1] >= 0 && p[0] < b.width && p[1] < b.height) e.remplirIci(p[0].toInt(), p[1].toInt())
+            }
+            Outil.FORME -> { tour.reset(); if (bon && bouge) e.tracerForme(forme(px, py)) }
+            Outil.SELECTION -> {
+                tour.reset()
+                if (e.flottant == null) { if (bon && bouge) e.couper(points) } else if (prise == 4 && bon && !bouge) e.poserFlottant()
+                prise = 0
+            }
+            Outil.DESSIN, Outil.ESTOMPE, Outil.MAIN -> {}
         }
         invalidate()
     }

@@ -196,7 +196,8 @@ fun Ecran(e: Etat) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
-                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.crayons.symetrie}".let { _ -> "photo" }
+                    it.prendreClavier()
                     it.invalidate()
                 }
                 if (e.photo == null) Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -300,7 +301,7 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
             }
         }
         Spacer(Modifier.width(16.dp))
-        Bouton(Traces.annuler, stringResource(R.string.annuler), libre && (e.peutAnnuler || e.texteMis != null)) { e.annuler() }
+        Bouton(Traces.annuler, stringResource(R.string.annuler), e.peutRevenir) { e.annuler() }
         Bouton(Traces.retablir, stringResource(R.string.retablir), libre && e.peutRetablir) { e.retablir() }
         Spacer(Modifier.weight(1f))
         if (onglets) { Onglets(e); Spacer(Modifier.weight(1f)) }
@@ -329,13 +330,7 @@ private fun Outils(e: Etat) {
         )
     } + Triple(Outil.MAIN, Traces.main, R.string.main)
     Column(Modifier.widthIn(min = 84.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-        if (e.onglet == Onglet.DESSIN) {
-            val d = e.crayons
-            val ici = e.outil == Outil.DESSIN
-            Bouton(Traces.crayon, stringResource(R.string.dessiner), choisi = ici && !d.gomme && !d.pipette, legende = true) { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = false }
-            Bouton(Traces.gomme, stringResource(R.string.gomme), choisi = ici && d.gomme && !d.pipette, legende = true) { e.outil = Outil.DESSIN; d.gomme = true; d.pipette = false }
-            Bouton(Traces.pipette, stringResource(R.string.pipette), choisi = ici && d.pipette, legende = true) { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = true }
-        }
+        if (e.onglet == Onglet.DESSIN) BoutonsDessin(e, true)
         for ((o, t, n) in liste) Bouton(t, stringResource(n), choisi = e.outil == o, legende = true) { e.outil = o }
     }
 }

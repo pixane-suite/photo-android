@@ -3,7 +3,12 @@ package pixane.app
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +24,7 @@ import pixane.coeur.Interrompu
 import pixane.coeur.Masque
 import pixane.coeur.Point
 import pixane.coeur.elargir
+import pixane.coeur.remplir
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -30,7 +36,8 @@ import java.util.concurrent.FutureTask
 enum class Onglet { PHOTO, DESSIN, IA }
 
 enum class Outil(val onglet: Onglet?) {
-    TOUCHER(Onglet.IA), ENTOURER(Onglet.IA), PINCEAU(Onglet.IA), DESSIN(Onglet.DESSIN), TEXTE(Onglet.PHOTO), MAIN(null) // la main est partout
+    TOUCHER(Onglet.IA), ENTOURER(Onglet.IA), PINCEAU(Onglet.IA), DESSIN(Onglet.DESSIN), ESTOMPE(Onglet.DESSIN), REMPLIR(Onglet.DESSIN),
+    FORME(Onglet.DESSIN), SELECTION(Onglet.DESSIN), TEXTE(Onglet.PHOTO), MAIN(null) // la main est partout
 }
 
 /** Un pas de l'historique : l'appliquer rend le pas inverse. change : la photo change ; poids : mémoire Java prise, en octets. */
@@ -82,12 +89,23 @@ class Etat(private val c: Context) {
             volet = null
             ongletActuel = v
             outilActuel = derniers[v]!!
+            crayons.estompe = outilActuel == Outil.ESTOMPE
             if (v == Onglet.IA && photo != null && papier == null && !ia.pret) lancer(R.string.regarde) { regarder(); null }
         }
     var outil: Outil
         get() = outilActuel
-        set(v) { if (v != Outil.TEXTE && v != Outil.MAIN) poserTexte(); v.onglet?.let { onglet = it }; outilActuel = v; derniers[onglet] = v }
+        set(v) {
+            if (v == Outil.TEXTE) poserFlottant() else if (v != Outil.MAIN) poserTexte()
+            v.onglet?.let { onglet = it }
+            outilActuel = v
+            derniers[onglet] = v
+            crayons.estompe = v == Outil.ESTOMPE
+            if (v != Outil.DESSIN) { crayons.gomme = false; crayons.pipette = false }
+        }
     var texteMis by mutableStateOf<TexteMis?>(null) // texte pas encore posé : se modifie et se déplace
+    var flottant by mutableStateOf<Flottant?>(null) // morceau ou image pas encore posé
+    private var coupe: Map<Int, Bitmap?> = emptyMap() // les carreaux d'avant, là où il a été pris
+    val peutRevenir get() = occupe == null && (peutAnnuler || texteMis != null || flottant != null)
     var retirer by mutableStateOf(false)
     var taille by mutableFloatStateOf(48f) // pinceau, en dp à l'écran
     var occupe by mutableStateOf<String?>(null); private set
@@ -136,7 +154,7 @@ class Etat(private val c: Context) {
     }
 
     private fun garderBientot() {
-        if (enTrait || occupe != null || texteMis != null) ecran.postDelayed(::garderBientot, 1000)
+        if (enTrait || occupe != null || texteMis != null || flottant != null) ecran.postDelayed(::garderBientot, 1000)
         else { gardePrevue = false; sauver() }
     }
 
@@ -368,6 +386,7 @@ class Etat(private val c: Context) {
 
     /** Dessine le texte en cours par-dessus la photo, avec le dessin (un pas d'Annuler). */
     fun poserTexte() {
+        poserFlottant()
         val t = texteMis ?: return
         val b = photo
         texteMis = null
@@ -383,7 +402,7 @@ class Etat(private val c: Context) {
     /** Un trait vient d'être fini : ce qu'il y avait dessous, pour Annuler. */
     fun traitFini(d: Dessin, avant: List<Pair<Cadre, IntArray>>) { if (avant.isNotEmpty() && calques.any { it.dessin === d }) { garder(pasTrait(d, avant)); dessine() } }
 
-    fun effacerDessin() { if (libre() && !dessin.vide()) { garder(pasCarreaux(dessin, dessin.toutEffacer())); dessine() } }
+    fun effacerDessin() { poserTexte(); if (libre() && !dessin.vide()) { garder(pasCarreaux(dessin, dessin.toutEffacer())); dessine() } }
 
     private fun dessine() { aDessin = calques.any { !it.dessin.vide() }; change(); version++ }
 
@@ -422,8 +441,105 @@ class Etat(private val c: Context) {
     fun changerPapier(v: Int) { val ici = papier; if (libre() && ici != null && v != ici) { garder(pasPapier(ici)); peindrePapier(v); change() } }
     private fun peindrePapier(v: Int) { papier = v; photo!!.eraseColor(v or (0xFF shl 24)); version++ }
 
-    fun annuler() { if (texteMis != null) texteMis = null else deplacer(avant, apres) }
-    fun retablir() = deplacer(apres, avant)
+    fun annuler() {
+        if (flottant != null) { dessin.remettre(coupe); flottant = null; version++ }
+        else if (texteMis != null) texteMis = null
+        else deplacer(avant, apres)
+    }
+    fun retablir() { if (flottant == null) deplacer(apres, avant) }
+
+    // ---------- remplir, formes, sélection
+
+    fun remplirIci(x: Int, y: Int) {
+        if (!libre() || !peutDessiner()) return
+        val d = dessin; val c = crayons; val verrou = calques[actif].verrou
+        c.couleurUtilisee()
+        lancer(R.string.remplit) {
+            val a = remplir(ImageBitmap(image()), d, x, y, c.tolerance, c.couleur, c.opacite(false), verrou)
+            surEcran { traitFini(d, a) }
+            null
+        }
+    }
+
+    fun tracerForme(p: List<Pair<Float, Float>>) {
+        if (!libre() || p.size < 2) return
+        val d = dessin; val verrou = calques[actif].verrou
+        if (crayons.pleine && crayons.forme.fermee) {
+            crayons.couleurUtilisee()
+            val tout = Path()
+            for (t in crayons.symetrie.copies(d.l, d.h)) p.forEachIndexed { i, (x, y) ->
+                val ex = t[0] * x + t[2] * y + t[4]; val ey = t[1] * x + t[3] * y + t[5]
+                if (i == 0) tout.moveTo(ex, ey) else tout.lineTo(ex, ey)
+            }
+            val r = RectF().also { tout.computeBounds(it, true) }
+            val encre = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = crayons.couleur or (0xFF shl 24); alpha = (crayons.opacite(false) * 255).toInt()
+                if (verrou) blendMode = BlendMode.SRC_ATOP
+            }
+            poserSur(d, r, emptyMap()) { it.drawPath(tout, encre) }
+        } else {
+            val t = crayons.trait(d, false, 1, verrou, droit = true)
+            for ((x, y) in p) repeat(2) { t.point(x, y, 0.6f, 0f, 0f) } // deux fois : les coins restent nets
+            traitFini(d, t.finir())
+        }
+    }
+
+    /** Dessine dans ce cadre ; « deja » : des carreaux changés juste avant, à rendre par le même Annuler. */
+    private fun poserSur(d: Dessin, r: RectF, deja: Map<Int, Bitmap?>, f: (Canvas) -> Unit) {
+        val x0 = (r.left - 2).toInt().coerceIn(0, d.l); val x1 = (r.right + 2).toInt().coerceIn(0, d.l)
+        val y0 = (r.top - 2).toInt().coerceIn(0, d.h); val y1 = (r.bottom + 2).toInt().coerceIn(0, d.h)
+        val neuf = if (x1 > x0 && y1 > y0) d.peindre(x0, y0, x1 - x0, y1 - y0, f) else emptyMap()
+        val avant = neuf + deja
+        if (avant.isNotEmpty()) { garder(pasCarreaux(d, avant)); dessine() }
+    }
+
+    /** Prend ce qui est entouré dans le calque : il se déplace ensuite. */
+    fun couper(p: List<FloatArray>) {
+        if (!libre() || !peutDessiner()) return
+        val d = dessin
+        val tour = Path().apply { p.forEachIndexed { i, q -> if (i == 0) moveTo(q[0], q[1]) else lineTo(q[0], q[1]) }; close() }
+        val r = RectF().also { tour.computeBounds(it, true) }
+        val x0 = r.left.toInt().coerceIn(0, d.l); val x1 = (r.right + 1).toInt().coerceIn(0, d.l)
+        val y0 = r.top.toInt().coerceIn(0, d.h); val y1 = (r.bottom + 1).toInt().coerceIn(0, d.h)
+        if (x1 - x0 < 3 || y1 - y0 < 3) return
+        val b = Bitmap.createBitmap(x1 - x0, y1 - y0, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { translate(-x0.toFloat(), -y0.toFloat()); clipPath(tour); d.dessiner(this, null) }
+        if (ImageBitmap(b).lire(0, 0, b.width, b.height).all { it ushr 24 == 0 }) { message = texte(R.string.rien_ici); return }
+        coupe = d.peindre(x0, y0, x1 - x0, y1 - y0) { it.clipPath(tour); it.drawColor(0, PorterDuff.Mode.CLEAR) }
+        flottant = Flottant(b, (x0 + x1) / 2f, (y0 + y1) / 2f)
+        version++
+    }
+
+    fun prendreTout() {
+        if (!libre() || !peutDessiner()) return
+        val k = dessin.cadre() ?: return
+        val b = Bitmap.createBitmap(dessin.lire(k.x, k.y, k.l, k.h), k.l, k.h, Bitmap.Config.ARGB_8888)
+        coupe = dessin.toutEffacer()
+        flottant = Flottant(b, k.x + k.l / 2f, k.y + k.h / 2f)
+        version++
+    }
+
+    fun poserFlottant() {
+        val f = flottant ?: return
+        val c = coupe
+        flottant = null
+        coupe = emptyMap()
+        val r = RectF(0f, 0f, f.image.width.toFloat(), f.image.height.toFloat()).also { f.matrice().mapRect(it) }
+        poserSur(dessin, r, c) { f.dessiner(it) }
+    }
+    fun copierFlottant() { val f = flottant ?: return; poserFlottant(); flottant = f.copy(x = f.x + dessin.l / 40f, y = f.y + dessin.l / 40f) }
+    fun supprimerFlottant() { if (flottant == null) return; flottant = null; val c = coupe; coupe = emptyMap(); if (c.isNotEmpty()) garder(pasCarreaux(dessin, c)); dessine() }
+
+    /** Une image de la tablette, sur un nouveau calque, à placer. */
+    fun insererImage(u: Uri) = lancer(R.string.ouverture) {
+        val b = ouvrirPhoto(c, u, minOf(pointsMax, 8_000_000))
+        surEcran {
+            if (calques.size < calquesMax) remplacer(calques.toMutableList().apply { add(actif + 1, Calque(numeroLibre(), Dessin(dessin.l, dessin.h))) }, actif + 1)
+            outil = Outil.SELECTION
+            flottant = Flottant(b, dessin.l / 2f, dessin.h / 2f, minOf(0.7f * dessin.l / b.width, 0.7f * dessin.h / b.height))
+        }
+        null
+    }
 
     // ---------- historique
 

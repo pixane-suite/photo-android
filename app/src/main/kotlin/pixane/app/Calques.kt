@@ -62,7 +62,6 @@ fun PanneauCalques(e: Etat) {
         Bouton(Traces.fusion, stringResource(R.string.c_fusionner), libre && i > 0) { e.fusionnerCalque() }
         Bouton(Traces.monter, stringResource(R.string.c_monter), libre && i < liste.size - 1) { e.bougerCalque(1) }
         Bouton(Traces.descendre, stringResource(R.string.c_descendre), libre && i > 0) { e.bougerCalque(-1) }
-        Bouton(Traces.poubelle, stringResource(R.string.c_supprimer), libre) { e.supprimerCalque() }
     }
     for (n in liste.indices.reversed()) {
         val x = liste[n]
@@ -78,6 +77,7 @@ fun PanneauCalques(e: Etat) {
             val vue = remember(v, x.dessin) { vueCalque(x.dessin) }
             Image(vue, null, Modifier.size(56.dp, 40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White))
             Text(nom, Modifier.weight(1f), fontWeight = if (choisi) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+            if (choisi) Bouton(Traces.poubelle, stringResource(R.string.c_supprimer), libre) { e.supprimerCalque() }
             Box(Modifier.alpha(if (x.visible) 1f else 0.3f)) {
                 Bouton(Traces.oeil, "${stringResource(if (x.visible) R.string.c_masquer else R.string.c_montrer)} : $nom", libre) { e.changerCalque(n) { it.copy(visible = !it.visible) } }
             }
@@ -87,11 +87,11 @@ fun PanneauCalques(e: Etat) {
     if (papier == null) Text(stringResource(R.string.c_photo), fontSize = 13.sp, color = k.discret)
     else {
         Text(stringResource(R.string.papier), fontSize = 14.sp)
-        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(5.dp)) {
             for (p in PAPIERS) {
                 val code = "#%06X".format(p)
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(Color(p or (0xFF shl 24))).border(if (p == papier) 4.dp else 1.dp, if (p == papier) k.trait else k.discret, CircleShape)
+                    Modifier.size(32.dp).clip(CircleShape).background(Color(p or (0xFF shl 24))).border(if (p == papier) 4.dp else 1.dp, if (p == papier) k.trait else k.discret, CircleShape)
                         .clickable(libre) { e.changerPapier(p) }.semantics { contentDescription = code; selected = p == papier },
                 )
             }

@@ -37,6 +37,7 @@ import kotlinx.coroutines.withContext
 import pixane.coeur.Brosse
 import pixane.coeur.Crayon
 import pixane.coeur.ImageTableau
+import pixane.coeur.Pointe
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -65,9 +66,9 @@ private val PALETTE = listOf(
 )
 
 /** Un vrai trait de ce crayon, avec le même calcul que sur la page. */
-private fun apercu(b: Brosse, l: Int, h: Int, couleur: Int): ImageEcran {
+private fun apercu(b: Pointe, n: Int, l: Int, h: Int, couleur: Int): ImageEcran {
     val i = ImageTableau(l, h)
-    val t = Crayon(i, b, min(b.taille * h / 60f, h * 0.5f).coerceAtLeast(3f), couleur, 1f, false, 0f, b.ordinal + 1)
+    val t = Crayon(i, b, min(b.taille * h / 60f, h * 0.5f).coerceAtLeast(3f), couleur, 1f, false, 0f, n + 1)
     for (k in 0..40) { val u = k / 40f; t.point(l * (0.12f + 0.76f * u), h / 2f + h * 0.2f * sin(u * 2 * PI).toFloat(), 0.15f + 0.85f * u, 0f, 0f) }
     t.finir()
     return Bitmap.createBitmap(i.px, l, h, Bitmap.Config.ARGB_8888).asImageBitmap()
@@ -84,19 +85,29 @@ fun PanneauDessin(e: Etat) {
         Pastille("${stringResource(R.string.calques)} (${e.calques.size})", calques) { calques = true }
     }
     if (calques) { PanneauCalques(e); return }
-    ListeCrayons(e)
-    TailleOpacite(d)
-    if (!d.gomme) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(d) }
-    Stabilite(d)
+    if (e.outil == Outil.SELECTION) { OptionsOutil(e); return }
+    OptionsOutil(e)
+    if (e.outil != Outil.REMPLIR && e.outil != Outil.ESTOMPE) ListeCrayons(e)
+    TailleOpacite(d, e.outil != Outil.REMPLIR)
+    if (!d.gomme && e.outil != Outil.ESTOMPE) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(d) }
+    if (e.outil != Outil.REMPLIR) ChoixSymetrie(d)
+    if (e.outil == Outil.DESSIN && !d.gomme) {
+        Stabilite(d)
+        var fins by rememberSaveable { mutableStateOf(false) }
+        Pastille(stringResource(R.string.p_titre), fins) { fins = !fins }
+        if (fins) ReglagesPointe(d)
+    }
     Text(stringResource(R.string.aide_dessin), fontSize = 13.sp, color = k.discret)
 }
 
 @Composable
-fun TailleOpacite(d: ReglagesDessin) {
-    val n = d.taille()
-    Text("${stringResource(R.string.taille)} : ${if (n < 10) "%.1f".format(n) else n.roundToInt()}", fontSize = 14.sp)
-    Curseur(sqrt(n), { d.mettreTaille(it * it) }, valueRange = 1f..20f) // au carré : précis pour les petites tailles
-    Text("${stringResource(R.string.opacite)} : ${(d.opacite() * 100).roundToInt()} %", fontSize = 14.sp)
+fun TailleOpacite(d: ReglagesDessin, taille: Boolean = true) {
+    if (taille) {
+        val n = d.taille()
+        Text("${stringResource(R.string.taille)} : ${if (n < 10) "%.1f".format(n) else n.roundToInt()}", fontSize = 14.sp)
+        Curseur(sqrt(n), { d.mettreTaille(it * it) }, valueRange = 1f..20f) // au carré : précis pour les petites tailles
+    }
+    Text("${stringResource(if (d.estompe) R.string.force else R.string.opacite)} : ${(d.opacite() * 100).roundToInt()} %", fontSize = 14.sp)
     Curseur(d.opacite(), { d.mettreOpacite(it) }, valueRange = 0.05f..1f)
 }
 
@@ -111,20 +122,28 @@ fun ListeCrayons(e: Etat) {
     val d = e.crayons
     val k = LocalCouleurs.current
     val points = with(LocalDensity.current) { 80.dp.roundToPx() to 32.dp.roundToPx() }
-    val vues = remember { mutableStateMapOf<Brosse, ImageEcran>() }
+    val vues = remember { mutableStateMapOf<String, ImageEcran>() }
+    val liste = d.modeles()
+    val pointes = liste.map { d.pointeDe(it) }
+    val faites = remember { HashMap<String, Any>() } // ne refaire que l'aperçu qui change
     val encre = k.texte.toArgb() and 0xFFFFFF
-    LaunchedEffect(encre, points) { for (b in Brosse.entries) vues[b] = withContext(Dispatchers.Default) { apercu(b, points.first, points.second, encre) } }
-    for (rang in Brosse.entries.chunked(3)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+    LaunchedEffect(encre, points, pointes) {
+        liste.forEachIndexed { i, b ->
+            val quoi = Triple(encre, points, pointes[i])
+            if (faites[b.cle] != quoi) { vues[b.cle] = withContext(Dispatchers.Default) { apercu(pointes[i], i, points.first, points.second, encre) }; faites[b.cle] = quoi }
+        }
+    }
+    for (rang in liste.chunked(3)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         for (b in rang) {
-            val choisi = b == d.brosse && !d.gomme
-            val nom = stringResource(nomDe(b))
+            val choisi = b.cle == d.cle && !d.gomme
+            val nom = if (b.numero > 0) stringResource(R.string.mon_crayon, b.numero) else stringResource(nomDe(b.brosse))
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (choisi) k.accentDoux else k.pastille)
                     .border(2.dp, if (choisi) k.trait else Color.Transparent, RoundedCornerShape(10.dp))
-                    .clickable { d.brosse = b; e.outil = Outil.DESSIN }.semantics { contentDescription = nom; selected = choisi }.padding(vertical = 6.dp, horizontal = 3.dp),
+                    .clickable { if (e.outil != Outil.FORME) e.outil = Outil.DESSIN; d.choisir(b) }.semantics { contentDescription = nom; selected = choisi }.padding(vertical = 6.dp, horizontal = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.fillMaxWidth().height(32.dp)) { vues[b]?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                Box(Modifier.fillMaxWidth().height(32.dp)) { vues[b.cle]?.let { Image(it, null, Modifier.fillMaxSize()) } }
                 Text(nom, fontSize = 11.sp, maxLines = 1)
             }
         }

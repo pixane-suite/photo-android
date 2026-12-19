@@ -81,11 +81,11 @@ private fun photographier(a: Activity, f: (Bitmap?) -> Unit) {
 private enum class Genre(val nom: String) { CADRE("Cadre"), ROND("Rond"), FLECHE("Flèche"), TRAIT("Trait"), NUMERO("Numéro"), TEXTE("Texte") }
 
 /** Points en pixels de la capture. */
-private class Forme(val genre: Genre, val points: List<Offset>, val couleur: Int, val texte: String = "")
+private class Annotation(val genre: Genre, val points: List<Offset>, val couleur: Int, val texte: String = "")
 
 private val COULEURS = listOf(0xFFFF2D55.toInt(), 0xFFFFC400.toInt(), 0xFF2ECC71.toInt(), 0xFF2F9BFF.toInt(), Color.WHITE)
 
-private fun dessiner(c: Canvas, f: Forme, e: Float) {
+private fun dessiner(c: Canvas, f: Annotation, e: Float) {
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 5 * e; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         color = f.couleur; setShadowLayer(3 * e, 0f, 0f, Color.BLACK)
@@ -120,8 +120,8 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
     val k = LocalCouleurs.current
     val c = LocalContext.current
     val e = c.resources.displayMetrics.density // épaisseurs : en pixels de la capture
-    val formes = remember { mutableStateListOf<Forme>() }
-    var enCours by remember { mutableStateOf<Forme?>(null) }
+    val formes = remember { mutableStateListOf<Annotation>() }
+    var enCours by remember { mutableStateOf<Annotation?>(null) }
     var genre by remember { mutableStateOf(Genre.CADRE) }
     var couleur by remember { mutableIntStateOf(COULEURS[0]) }
     var taille by remember { mutableStateOf(IntSize(1, 1)) }
@@ -159,7 +159,7 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
                     val depart = versCapture(d.position)
                     if (genre == Genre.TEXTE) { texteEn = depart; return@awaitEachGesture }
                     if (genre == Genre.NUMERO) {
-                        formes.add(Forme(genre, listOf(depart), couleur, "${formes.count { it.genre == Genre.NUMERO } + 1}"))
+                        formes.add(Annotation(genre, listOf(depart), couleur, "${formes.count { it.genre == Genre.NUMERO } + 1}"))
                         return@awaitEachGesture
                     }
                     var points = listOf(depart)
@@ -167,11 +167,11 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
                         val m = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
                         m.consume()
                         points = if (genre == Genre.TRAIT) points + versCapture(m.position) else listOf(depart, versCapture(m.position))
-                        enCours = Forme(genre, points, couleur)
+                        enCours = Annotation(genre, points, couleur)
                         if (!m.pressed) break
                     }
                     enCours = null
-                    if (points.any { hypot(it.x - depart.x, it.y - depart.y) > 8 * e }) formes.add(Forme(genre, points, couleur))
+                    if (points.any { hypot(it.x - depart.x, it.y - depart.y) > 8 * e }) formes.add(Annotation(genre, points, couleur))
                 }
             },
         ) {
@@ -210,13 +210,13 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
         var t by remember(o) { mutableStateOf("") }
         AlertDialog(
             { texteEn = null },
-            { TextButton({ if (t.isNotBlank()) formes.add(Forme(Genre.TEXTE, listOf(o), couleur, t)); texteEn = null }) { Text("Mettre") } },
+            { TextButton({ if (t.isNotBlank()) formes.add(Annotation(Genre.TEXTE, listOf(o), couleur, t)); texteEn = null }) { Text("Mettre") } },
             text = { OutlinedTextField(t, { t = it }, placeholder = { Text("Texte") }) },
         )
     }
 }
 
-private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Forme>, e: Float, remarque: String): File? = try {
+private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Annotation>, e: Float, remarque: String): File? = try {
     val d = File(c.getExternalFilesDir(null), "captures")
     d.mkdirs()
     val nom = "capture-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())

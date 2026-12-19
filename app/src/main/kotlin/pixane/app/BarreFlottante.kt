@@ -28,8 +28,9 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /** Ce qui s'ouvre à côté de la barre ; se referme dès que l'on recommence à dessiner. */
-enum class Volet { CRAYONS, TAILLE, COULEUR, CALQUES }
+enum class Volet { CRAYONS, TAILLE, COULEUR, CALQUES, OUTILS }
 
+@OptIn(ExperimentalLayoutApi::class)
 /** En plein écran : le nécessaire seulement, déplaçable, du côté de la main qui ne dessine pas. */
 @Composable
 fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSize()) {
@@ -67,8 +68,9 @@ fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSi
                 Bouton(Traces.crayon, stringResource(R.string.crayons), choisi = ici && !d.gomme && !d.pipette) {
                     if (ici && !d.gomme && !d.pipette) ouvrir(Volet.CRAYONS) else { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = false }
                 }
-                Bouton(Traces.gomme, stringResource(R.string.gomme), choisi = ici && d.gomme) { e.outil = Outil.DESSIN; d.gomme = !d.gomme; d.pipette = false }
-                Bouton(Traces.pipette, stringResource(R.string.pipette), choisi = ici && d.pipette) { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = !d.pipette }
+                Bouton(Traces.gomme, stringResource(R.string.gomme), choisi = ici && d.gomme) { val g = !(ici && d.gomme); e.outil = Outil.DESSIN; d.gomme = g; d.pipette = false }
+                val autre = when { e.outil == Outil.ESTOMPE -> Traces.estompe; e.outil == Outil.REMPLIR -> Traces.pot; e.outil == Outil.FORME -> Traces.formes; e.outil == Outil.SELECTION -> Traces.lasso; ici && d.pipette -> Traces.pipette; else -> null }
+                Bouton(autre ?: Traces.boite, stringResource(R.string.outils), choisi = autre != null || e.volet == Volet.OUTILS) { ouvrir(Volet.OUTILS) }
                 val couleur = stringResource(R.string.couleur)
                 Box(
                     Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(if (e.volet == Volet.COULEUR) k.accentDoux else Color.Transparent)
@@ -78,7 +80,7 @@ fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSi
                 Bouton(Traces.reglage, stringResource(R.string.taille_opacite), choisi = e.volet == Volet.TAILLE) { ouvrir(Volet.TAILLE) }
                 Bouton(Traces.calques, stringResource(R.string.calques), choisi = e.volet == Volet.CALQUES) { ouvrir(Volet.CALQUES) }
             }
-            Bouton(Traces.annuler, stringResource(R.string.annuler), e.occupe == null && (e.peutAnnuler || e.texteMis != null)) { e.annuler() }
+            Bouton(Traces.annuler, stringResource(R.string.annuler), e.peutRevenir) { e.annuler() }
             Bouton(Traces.retablir, stringResource(R.string.retablir), e.occupe == null && e.peutRetablir) { e.retablir() }
             Bouton(Traces.ajuster, stringResource(R.string.ajuster), e.photo != null) { e.ajuster++ }
             Bouton(Traces.reduire, stringResource(R.string.plein_sortir)) { e.plein = false }
@@ -100,6 +102,11 @@ fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSi
                 Volet.TAILLE -> { TailleOpacite(d); Stabilite(d) }
                 Volet.COULEUR -> ChoixCouleur(d)
                 Volet.CALQUES -> PanneauCalques(e)
+                Volet.OUTILS -> {
+                    FlowRow { BoutonsDessin(e, true) }
+                    OptionsOutil(e)
+                    ChoixSymetrie(d)
+                }
             }
         }
     }

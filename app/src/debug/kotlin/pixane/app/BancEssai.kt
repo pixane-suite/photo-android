@@ -263,6 +263,43 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         e.ajuster++
         delay(200)
         verifier("page redressée", angle() == 0f)
+        // remplir, formes, symétrie, estompe, sélection, crayon personnel : sur un calque à part, retiré ensuite
+        val avantOutils = copie()
+        e.ajouterCalque()
+        val l1 = e.photo!!.width; val h1 = e.photo!!.height
+        fun peint(x: Float, y: Float) = e.dessin.lire((x * l1).toInt(), (y * h1).toInt(), 1, 1)[0] ushr 24 > 60
+        e.crayons.brosse = pixane.coeur.Brosse.STYLO
+        e.crayons.couleur = 0xFFC928
+        e.outil = Outil.FORME
+        e.crayons.forme = Forme.RECTANGLE
+        mesurer("Forme : rectangle") { trait(listOf(0.6f to 0.5f, 0.7f to 0.6f, 0.8f to 0.7f), stylet, 200) }
+        verifier("4 côtés", peint(0.6f, 0.6f) && peint(0.8f, 0.6f) && peint(0.7f, 0.5f) && peint(0.7f, 0.7f) && !peint(0.7f, 0.6f))
+        e.outil = Outil.REMPLIR
+        e.crayons.tolerance = 160
+        mesurer("Remplir") { trait(listOf(0.65f to 0.55f), stylet, 50) }
+        verifier("rempli dedans, pas dehors", peint(0.65f, 0.55f) && peint(0.75f, 0.65f) && !peint(0.5f, 0.6f) && !peint(0.9f, 0.6f))
+        e.outil = Outil.ESTOMPE
+        mesurer("Estompe") { trait((0..20).map { 0.75f + 0.1f * it / 20 to 0.55f }, stylet, 300) }
+        verifier("couleur étalée", e.dessin.lire((0.815f * l1).toInt(), (0.55f * h1).toInt(), 1, 1)[0] ushr 24 > 20)
+        e.outil = Outil.SELECTION
+        mesurer("Entourer") { trait(tour(0.7f, 0.6f, 0.18f, 0.16f), stylet, 500) }
+        verifier("morceau pris", e.flottant != null && !peint(0.65f, 0.55f))
+        mesurer("Le déplacer") { trait((0..20).map { 0.7f - 0.4f * it / 20 to 0.6f }, stylet, 400) }
+        e.poserFlottant()
+        verifier("posé ailleurs", peint(0.25f, 0.55f) && !peint(0.65f, 0.55f))
+        e.annuler()
+        verifier("revenu d'un seul Annuler", peint(0.65f, 0.55f) && !peint(0.25f, 0.55f))
+        e.outil = Outil.DESSIN
+        e.crayons.symetrie = Symetrie.ROSACE
+        mesurer("Rosace") { trait((0..20).map { 0.5f + 0.1f * it / 20 to 0.45f - 0.2f * it / 20 }, stylet, 400) }
+        verifier("symétrie", peint(0.55f, 0.35f) && peint(0.45f, 0.35f) && peint(0.55f, 0.65f) && peint(0.45f, 0.65f))
+        e.crayons.symetrie = Symetrie.AUCUNE
+        e.crayons.regler(e.crayons.pointe.copy(grain = 0.9f, dur = 0.2f))
+        e.crayons.garderPerso()
+        verifier("crayon personnel", e.crayons.perso.size > 0 && e.crayons.pointe.grain == 0.9f && ReglagesDessin(c).let { it.perso.size == e.crayons.perso.size && it.pointe.grain in 0.89f..0.91f })
+        e.crayons.supprimerPerso()
+        e.supprimerCalque()
+        verifier("calque retiré", copie().sameAs(avantOutils))
         val unCalque = copie()
         e.ajouterCalque()
         e.crayons.brosse = pixane.coeur.Brosse.GOUACHE
@@ -289,6 +326,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         val fini = copie()
         mesurer("Rouvrir") { e.ouvrirDessin(garde) }
         verifier("rouvert pareil, 2 calques", e.calques.size == 2 && e.sauvegarde.dossier == garde && copie().sameAs(fini))
+        e.effacerDessin()
         verifier("dessin effacé", !copie().sameAs(fini))
         e.annuler()
         verifier("dessin retrouvé", copie().sameAs(fini))

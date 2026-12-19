@@ -12,10 +12,17 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import pixane.coeur.Brosse
+import org.json.JSONArray
+import org.json.JSONObject
+import pixane.coeur.Cadre
 import pixane.coeur.Crayon
+import pixane.coeur.Estompe
 import pixane.coeur.Image
+import pixane.coeur.Pointe
+import pixane.coeur.Trait
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * Le dessin : un calque transparent posé sur la photo, en carreaux créés seulement là où l'on dessine (une page presque
@@ -31,6 +38,20 @@ class Dessin(override val l: Int, override val h: Int) : Image {
     fun copieCarreau(n: Int): Bitmap = carreaux[n]!!.copy(Bitmap.Config.ARGB_8888, false)
     fun poser(n: Int, b: Bitmap) { b.setHasMipMap(true); carreaux[n] = b; marques[n] = ++compteur }
     fun copie() = Dessin(l, h).also { d -> for (n in pleins()) d.poser(n, carreaux[n]!!.copy(Bitmap.Config.ARGB_8888, true)) }
+
+    /** Le plus petit cadre qui contient tout ce qui est peint ; null : rien. */
+    fun cadre(): Cadre? {
+        var x0 = l; var y0 = h; var x1 = -1; var y1 = -1
+        val px = IntArray(COTE * COTE)
+        for (n in pleins()) {
+            carreaux[n]!!.getPixels(px, 0, COTE, 0, 0, COTE, COTE)
+            for (i in px.indices) if (px[i] ushr 24 > 2) {
+                val x = n % nx * COTE + i % COTE; val y = n / nx * COTE + i / COTE
+                x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+            }
+        }
+        return if (x1 < 0) null else Cadre(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    }
 
     /** Pose un autre dessin de même grandeur sur celui-ci. */
     fun ajouter(d: Dessin, p: Paint) { for (n in d.pleins()) { if (carreaux[n] == null) poser(n, neuf()); Canvas(carreaux[n]!!).drawBitmap(d.carreaux[n]!!, 0f, 0f, p); marques[n] = ++compteur } }
@@ -87,41 +108,105 @@ class Dessin(override val l: Int, override val h: Int) : Image {
     }
 }
 
-/** Les réglages du dessin ; chaque crayon garde sa taille et son opacité, même après avoir fermé l'application. */
+/** Un crayon de la liste ; numero : ceux que l'utilisateur a gardés (« Mon crayon 1 »). */
+class Modele(val cle: String, val brosse: Brosse, val pointe: Pointe, val numero: Int = 0)
+
+/** Les réglages du dessin ; chaque crayon garde les siens, même après avoir fermé l'application. */
 class ReglagesDessin(c: Context) {
     private val p = c.getSharedPreferences("dessin", Context.MODE_PRIVATE)
 
-    private var choisie by mutableStateOf(Brosse.entries.find { it.name == p.getString("crayon", null) } ?: Brosse.CRAYON)
+    val perso = mutableStateListOf<Modele>()
+    private val regles = mutableStateMapOf<String, Pointe>() // crayons d'origine changés par l'utilisateur
+    private var choisi by mutableStateOf(Modele(Brosse.CRAYON.name, Brosse.CRAYON, Brosse.CRAYON.p))
+    init {
+        try {
+            val a = JSONArray(p.getString("perso", "[]"))
+            for (i in 0 until a.length()) a.getJSONObject(i).let { j -> val b = Brosse.valueOf(j.getString("base")); perso.add(Modele(j.getString("cle"), b, lirePointe(j, b.p), j.getInt("numero"))) }
+            val r = JSONObject(p.getString("regles", "{}")!!)
+            for (n in r.keys()) regles[n] = lirePointe(r.getJSONObject(n), Brosse.valueOf(n).p)
+        } catch (e: Exception) { android.util.Log.e("Pixane", "crayons", e) }
+        modeles().find { it.cle == p.getString("crayon", null) }?.let { choisi = it }
+    }
+
+    fun modeles() = Brosse.entries.map { Modele(it.name, it, it.p) } + perso
+    val cle get() = choisi.cle
+    val pointe get() = regles[cle] ?: choisi.pointe
+    fun pointeDe(m: Modele) = regles[m.cle] ?: m.pointe
+    val regle get() = cle in regles
+    fun choisir(m: Modele) { choisi = m; gomme = false; pipette = false }
     var brosse: Brosse
-        get() = choisie
-        set(v) { choisie = v; gomme = false; pipette = false }
+        get() = choisi.brosse
+        set(v) = choisir(Modele(v.name, v, v.p))
+
+    fun regler(v: Pointe) {
+        val i = perso.indexOfFirst { it.cle == cle }
+        if (i < 0) regles[cle] = v else { perso[i] = Modele(cle, choisi.brosse, v, perso[i].numero); choisi = perso[i] }
+    }
+    fun remettre() { regles.remove(cle); garder() }
+    fun garderPerso() {
+        val t = taille(false); val o = opacite(false)
+        val m = Modele("P${System.currentTimeMillis()}", brosse, pointe, (perso.maxOfOrNull { it.numero } ?: 0) + 1)
+        regles.remove(cle) // l'original redevient comme avant
+        perso.add(m)
+        choisir(m)
+        tailles[m.cle] = t; opacites[m.cle] = o
+        garder()
+    }
+    fun supprimerPerso() { val b = brosse; perso.removeAll { it.cle == cle }; brosse = b; garder() }
+
+    private fun lirePointe(j: JSONObject, b: Pointe): Pointe {
+        fun n(k: String) = j.getDouble(k).toFloat().coerceIn(0f, 1f)
+        return b.copy(mini = n("mini"), force = n("force"), dur = n("dur"), grain = n("grain"), debit = n("debit"))
+    }
+    private fun ecrire(v: Pointe) = JSONObject().put("mini", v.mini.toDouble()).put("force", v.force.toDouble()).put("dur", v.dur.toDouble()).put("grain", v.grain.toDouble()).put("debit", v.debit.toDouble())
+
     var gomme by mutableStateOf(false)
+    var estompe by mutableStateOf(false) // l'outil en main est l'estompe
     var pipette by mutableStateOf(false) // le prochain toucher prend la couleur de l'image
     var couleur by mutableIntStateOf(p.getInt("couleur", 0x1F2328)) // 0xRRGGBB
     var stable by mutableFloatStateOf(p.getFloat("stable", 0.3f))
+    var sensible by mutableFloatStateOf(p.getFloat("sensible", 0.5f)) // plus haut : appuyer moins fort suffit
+    var tolerance by mutableIntStateOf(p.getInt("tolerance", 48))
+    var forme by mutableStateOf(Forme.LIGNE)
+    var regulier by mutableStateOf(false)
+    var pleine by mutableStateOf(false)
+    var symetrie by mutableStateOf(Symetrie.AUCUNE)
     val recentes = mutableStateListOf<Int>().apply { p.getString("recentes", "")!!.split(',').mapNotNullTo(this) { it.toIntOrNull() } }
     private val tailles = mutableStateMapOf<String, Float>()
     private val opacites = mutableStateMapOf<String, Float>()
 
-    private fun nom(efface: Boolean) = if (efface) "GOMME" else brosse.name
-    private fun normale(efface: Boolean) = if (efface) 40f else brosse.taille
+    private fun nom(efface: Boolean) = if (efface) "GOMME" else if (estompe) "ESTOMPE" else cle
+    private fun normale(efface: Boolean) = if (efface) 40f else if (estompe) 60f else pointe.taille
 
     /** Taille pour une page de 2560 points de large ; suit la grandeur de la photo. */
     fun taille(efface: Boolean = gomme) = nom(efface).let { n -> tailles[n] ?: p.getFloat("taille_$n", normale(efface)) }
-    fun opacite(efface: Boolean = gomme) = nom(efface).let { n -> opacites[n] ?: p.getFloat("opacite_$n", 1f) }
+    fun opacite(efface: Boolean = gomme) = nom(efface).let { n -> opacites[n] ?: p.getFloat("opacite_$n", if (n == "ESTOMPE") 0.8f else 1f) }
     fun mettreTaille(v: Float) { tailles[nom(gomme)] = v }
     fun mettreOpacite(v: Float) { opacites[nom(gomme)] = v }
     fun points(d: Image, efface: Boolean) = taille(efface) * max(d.l, d.h) / 2560f
 
-    /** Un nouveau trait : c'est le moment de garder les réglages et la couleur. */
-    fun crayon(d: Image, efface: Boolean, graine: Int, verrou: Boolean): Crayon {
-        if (!efface && couleur !in recentes) { recentes.add(0, couleur); while (recentes.size > 6) recentes.removeAt(recentes.size - 1) }
-        p.edit().apply {
-            putString("crayon", brosse.name); putInt("couleur", couleur); putFloat("stable", stable); putString("recentes", recentes.joinToString(","))
-            for ((n, v) in tailles) putFloat("taille_$n", v)
-            for ((n, v) in opacites) putFloat("opacite_$n", v)
-        }.apply()
+    /** La pression ressentie par cette main. */
+    fun pression(v: Float) = v.coerceIn(0f, 1f).pow(2f.pow((0.5f - sensible) * 2.4f))
+
+    fun couleurUtilisee() { if (couleur !in recentes) { recentes.add(0, couleur); while (recentes.size > 6) recentes.removeAt(recentes.size - 1) } }
+
+    private fun garder() = p.edit().apply {
+        putString("crayon", cle); putInt("couleur", couleur); putFloat("stable", stable); putFloat("sensible", sensible); putInt("tolerance", tolerance)
+        putString("recentes", recentes.joinToString(","))
+        putString("perso", JSONArray(perso.map { ecrire(it.pointe).put("cle", it.cle).put("base", it.brosse.name).put("numero", it.numero) }).toString())
+        putString("regles", JSONObject().also { j -> for ((n, v) in regles) j.put(n, ecrire(v)) }.toString())
+        for ((n, v) in tailles) putFloat("taille_$n", v)
+        for ((n, v) in opacites) putFloat("opacite_$n", v)
+    }.apply()
+
+    /** Un nouveau trait : c'est le moment de garder les réglages et la couleur. droit : une forme, sans lissage. */
+    fun trait(d: Image, efface: Boolean, graine: Int, verrou: Boolean, droit: Boolean = false): Trait {
+        if (!efface && !estompe) couleurUtilisee()
+        garder()
+        val copies = symetrie.copies(d.l, d.h)
+        val t = max(1f, points(d, efface))
+        if (estompe && !efface) return Estompe(d, t, opacite(false), copies)
         // la gomme a toujours un bord net, quel que soit le crayon
-        return Crayon(d, if (efface) Brosse.FEUTRE else brosse, max(1f, points(d, efface)), couleur, opacite(efface), efface, stable, graine, verrou)
+        return Crayon(d, if (efface) Brosse.FEUTRE.p else pointe, t, couleur, opacite(efface), efface, if (droit) 0f else stable, graine, verrou, copies)
     }
 }

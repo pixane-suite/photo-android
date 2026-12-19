@@ -35,6 +35,7 @@ val RACCOURCIS = listOf(
     Raccourci("Ctrl + 2", R.string.onglet_dessin, KeyEvent.KEYCODE_2), Raccourci("Ctrl + 3", R.string.onglet_ia, KeyEvent.KEYCODE_3),
     Raccourci("Ctrl + 0", R.string.ajuster, KeyEvent.KEYCODE_0), Raccourci("+  −", R.string.zoom),
     Raccourci("B", R.string.dessiner), Raccourci("E", R.string.gomme), Raccourci("I", R.string.pipette),
+    Raccourci("U", R.string.estompe), Raccourci("G", R.string.remplir), Raccourci("F", R.string.formes), Raccourci("L", R.string.selection),
     Raccourci("T", R.string.texte), Raccourci("H", R.string.main), Raccourci("[  ]", R.string.taille), Raccourci("F11", R.string.plein),
 )
 
@@ -66,7 +67,7 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
     }
     if (code == KeyEvent.KEYCODE_ESCAPE) { // jamais « quitter » : seulement renoncer à ce qui est en cours
         when {
-            e.texteMis != null -> e.texteMis = null
+            e.texteMis != null || e.flottant != null -> e.annuler()
             e.crayons.pipette -> e.crayons.pipette = false
             e.volet != null -> e.volet = null
             else -> e.plein = false
@@ -90,6 +91,12 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
         KeyEvent.KEYCODE_B -> { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = false }
         KeyEvent.KEYCODE_E -> { e.outil = Outil.DESSIN; d.gomme = true; d.pipette = false }
         KeyEvent.KEYCODE_I -> { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = true }
+        KeyEvent.KEYCODE_U -> e.outil = Outil.ESTOMPE
+        KeyEvent.KEYCODE_G -> e.outil = Outil.REMPLIR
+        KeyEvent.KEYCODE_F -> e.outil = Outil.FORME
+        KeyEvent.KEYCODE_L -> e.outil = Outil.SELECTION
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (e.flottant == null) return false else e.poserFlottant()
+        KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> if (e.flottant == null) return false else e.supprimerFlottant()
         KeyEvent.KEYCODE_T -> e.outil = Outil.TEXTE
         KeyEvent.KEYCODE_H -> e.outil = Outil.MAIN
         else -> return false

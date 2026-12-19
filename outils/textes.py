@@ -153,6 +153,49 @@ TEXTES = [  # nom, anglais, français
     ("aucune", "Nothing measured yet.", "Rien de mesuré pour l'instant."),
     ("jpeg", "JPEG (small file)", "JPEG (fichier léger)"),
     ("png", "PNG (no loss)", "PNG (sans perte)"),
+    ("estompe", "Smudge", "Estompe"),
+    ("remplir", "Fill", "Remplir"),
+    ("formes", "Shapes", "Formes"),
+    ("selection", "Select", "Sélection"),
+    ("outils", "Tools", "Outils"),
+    ("force", "Strength", "Force"),
+    ("remplit", "Filling…", "Remplissage…"),
+    ("tolerance", "Tolerance", "Tolérance"),
+    ("aide_remplir", "Touch a closed area: it fills with the colour. If the colour spills over, lower the tolerance or close the line.", "Touchez une zone fermée : elle se remplit de la couleur. Si ça déborde, baissez la tolérance ou fermez le trait."),
+    ("aide_estompe", "Rub: the paint of this layer spreads like charcoal under a finger.", "Frottez : la couleur de ce calque s'étale, comme du fusain sous le doigt."),
+    ("aide_forme", "Drag from one corner to the other. The line uses the chosen pencil.", "Glissez d'un coin à l'autre. Le trait est celui du crayon choisi."),
+    ("f_ligne", "Line", "Ligne"),
+    ("f_fleche", "Arrow", "Flèche"),
+    ("f_rectangle", "Rectangle", "Rectangle"),
+    ("f_ellipse", "Ellipse", "Ovale"),
+    ("f_triangle", "Triangle", "Triangle"),
+    ("regulier", "Regular (Shift)", "Régulière (Maj)"),
+    ("pleine", "Filled", "Pleine"),
+    ("aide_selection", "Draw around a part of this layer to move it, resize it or turn it.", "Entourez une partie de ce calque pour la déplacer, l'agrandir ou la tourner."),
+    ("aide_flottant", "Drag to move. Corner: resize. Top handle: turn. Touch beside it to put it down.", "Glissez pour déplacer. Coin : agrandir. Poignée du haut : tourner. Touchez à côté pour poser."),
+    ("tout_calque", "Take the whole layer", "Prendre tout le calque"),
+    ("inserer", "Insert an image…", "Insérer une image…"),
+    ("poser_ici", "Put down", "Poser"),
+    ("miroir", "Mirror", "Miroir"),
+    ("copier", "Copy", "Copier"),
+    ("rien_ici", "Nothing painted there on this layer.", "Rien de peint à cet endroit dans ce calque."),
+    ("symetrie", "Symmetry", "Symétrie"),
+    ("s_aucune", "None", "Aucune"),
+    ("s_gauche_droite", "Left / right", "Gauche / droite"),
+    ("s_haut_bas", "Top / bottom", "Haut / bas"),
+    ("s_quatre", "Four", "Quatre"),
+    ("s_rosace", "Rosette", "Rosace"),
+    ("p_titre", "Adjust this pencil…", "Régler ce crayon…"),
+    ("p_taille", "Pressure: width", "Pression : largeur"),
+    ("p_force", "Pressure: density", "Pression : densité"),
+    ("p_dur", "Sharp edge", "Bord net"),
+    ("p_grain", "Paper grain", "Grain du papier"),
+    ("p_debit", "Flow", "Débit"),
+    ("p_garder", "Keep as my pencil", "Garder comme mon crayon"),
+    ("p_remettre", "As before", "Comme avant"),
+    ("mon_crayon", "Mine %1$d", "Le mien %1$d"),
+    ("p_stylet", "Pen sensitivity", "Sensibilité du stylet"),
+    ("aide_stylet_force", "Higher: a light touch is enough. Applies to all pencils.", "Plus haut : il suffit d'appuyer doucement. Vaut pour tous les crayons."),
     ("calques", "Layers", "Calques"),
     ("calque_n", "Layer %1$d", "Calque %1$d"),
     ("calque_masque", "This layer is hidden: show it to draw on it.", "Ce calque est masqué : montrez-le pour y dessiner."),
@@ -302,9 +345,13 @@ def icones():
     sortie.append('    val poubelle = "M5.500 7l1 12a1.500 1.500 0 0 0 1.500 1.500h8a1.500 1.500 0 0 0 1.500-1.500l1-12M4 7h16M9 7V4.500h6V7" to "M10 11v5.500M14 11v5.500"')
     sortie.append('    val calques = "M12 4l8.500 4.500L12 13 3.500 8.500z" to "M3.500 12.500 12 17l8.500-4.500M3.500 16 12 20.500l8.500-4.500"')
     sortie.append('    val dessins = "M5 4h5v6H5zM14 4h5v6h-5zM5 14h5v6H5z" to "M14 14h5v6h-5z"')
+    sortie.append('    val estompe = "M9 21v-5.500l-3-3.500V8.500a1.500 1.500 0 0 1 3 0V4.500a1.500 1.500 0 0 1 3 0V11l4.500 1.200a2 2 0 0 1 1.500 2V17l-1.500 4" to "M15 5c2-1.500 3.500.500 6-1M16 8.500c1.500-1 3 0 4.500-.5"')
+    sortie.append('    val pot = "M11 4 4 11a1.500 1.500 0 0 0 0 2l5.500 5.500a1.500 1.500 0 0 0 2 0L18.500 11.500z M8.500 2.500 11 5" to "M20.500 14.500c1 1.600 1.500 2.400 1.500 3.200a1.500 1.500 0 0 1-3 0c0-.8.500-1.600 1.500-3.200z"')
+    sortie.append('    val formes = "M4 4.500h9v9H4z" to "M10 15.500a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z"')
+    sortie.append('    val boite = "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5z" to "M16.500 13.500v6M13.500 16.500h6"')
     (APP / "kotlin/pixane/app/Traces.kt").write_text("\n".join(sortie + ["}"]) + "\n", encoding="utf-8", newline="\n")
 
 
 textes()
 icones()
-print(len(TEXTES), "textes,", len(ICONES) + 20, "icônes")
+print(len(TEXTES), "textes,", len(ICONES) + 24, "icônes")
