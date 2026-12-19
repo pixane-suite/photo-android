@@ -152,12 +152,12 @@ fun PanneauPhoto(e: Etat) {
             ligne(R.string.l_vignette, r.vignette) { r.copy(vignette = it) }
         }
         Outil.FILTRE -> {
-            Vignettes(e, libre)
-            if (e.filtre > 0) {
+            if (e.filtre > 0) { // au-dessus de la liste : toujours visible
                 Text("${stringResource(R.string.force)} : ${(e.forceFiltre * 100).roundToInt()} %", fontSize = 14.sp)
                 Curseur(e.forceFiltre, { if (libre) { e.forceFiltre = it; e.regler(FILTRES[e.filtre].second * it) } }, 0.05f..1f)
+                Rang { Valider(e, libre) }
             }
-            Rang { Valider(e, libre) }
+            Vignettes(e, libre)
         }
         Outil.RETOUCHE -> {
             Rang { for ((r, n, _) in RETOUCHES) Pastille(stringResource(n), e.retouche == r) { e.retouche = r } }

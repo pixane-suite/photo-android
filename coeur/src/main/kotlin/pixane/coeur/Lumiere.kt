@@ -80,7 +80,7 @@ fun automatique(s: Image): Reglage {
     for (c in s.lire(0, 0, s.l, s.h)) nb[((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000]++
     fun rang(p: Float): Int { var n = (s.l.toLong() * s.h * p).toLong(); for (i in 0..255) { n -= nb[i]; if (n < 0) return i }; return 255 }
     val milieu = rang(0.5f).coerceIn(8, 247) / 255f
-    val lumiere = (-ln(ln(0.45f) / ln(milieu)) / ln(2f) / 1.2f * 0.6f).coerceIn(-0.5f, 0.6f)
+    val lumiere = (-ln(ln(0.45f) / ln(milieu)) / ln(2f) / 1.2f * 0.45f).coerceIn(-0.4f, 0.45f)
     val contraste = ((225 - (rang(0.99f) - rang(0.01f))) / 170f).coerceIn(0f, 0.6f)
     return Reglage(lumiere = lumiere, contraste = contraste, ombres = if (rang(0.15f) < 35) 0.25f else 0f, hautes = if (rang(0.9f) > 235) -0.3f else 0f, saturation = 0.08f, nettete = 0.15f)
 }
