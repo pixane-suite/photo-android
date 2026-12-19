@@ -74,7 +74,12 @@ class Reglages(c: Context) {
     /** Main qui dessine : les outils se mettent du côté de l'autre. */
     var gaucher: Boolean
         get() = p.getBoolean("gaucher", false)
-        set(v) = p.edit().putBoolean("gaucher", v).apply()
+        set(v) { if (v != gaucher) p.edit().putBoolean("gaucher", v).remove("barre_x").remove("barre_y").apply() } // la barre passe de l'autre côté
+
+    /** Place de la barre du plein écran, de 0 à 1 : là où l'utilisateur l'a laissée. */
+    var barre: Pair<Float, Float>
+        get() = Pair(p.getFloat("barre_x", if (gaucher) 1f else 0f), p.getFloat("barre_y", 0.5f))
+        set(v) = p.edit().putFloat("barre_x", v.first).putFloat("barre_y", v.second).apply()
 
     var teinte: Teinte
         get() = Teinte.entries.find { it.name == p.getString("teinte", null) } ?: Teinte.BORDEAUX

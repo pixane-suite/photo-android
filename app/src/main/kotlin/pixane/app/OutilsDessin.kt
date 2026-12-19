@@ -105,7 +105,7 @@ fun BoutonsDessin(e: Etat, legende: Boolean) {
     Bouton(Traces.pot, stringResource(R.string.remplir), choisi = e.outil == Outil.REMPLIR, legende = legende) { e.outil = Outil.REMPLIR }
     Bouton(Traces.formes, stringResource(R.string.formes), choisi = e.outil == Outil.FORME, legende = legende) { e.outil = Outil.FORME }
     Bouton(Traces.lasso, stringResource(R.string.selection), choisi = e.outil == Outil.SELECTION, legende = legende) { e.outil = Outil.SELECTION }
-    Bouton(Traces.pipette, stringResource(R.string.pipette), choisi = ici && d.pipette, legende = legende) { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = true }
+    Bouton(Traces.pipette, stringResource(R.string.pipette), choisi = ici && d.pipette, legende = legende) { e.pipette() }
 }
 
 /** Ce qui ne concerne que l'outil en main. */

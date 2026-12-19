@@ -68,7 +68,7 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
     if (code == KeyEvent.KEYCODE_ESCAPE) { // jamais « quitter » : seulement renoncer à ce qui est en cours
         when {
             e.enAttente -> e.annuler()
-            e.crayons.pipette -> e.crayons.pipette = false
+            e.crayons.pipette -> e.finPipette()
             e.volet != null -> e.volet = null
             else -> e.plein = false
         }
@@ -90,7 +90,7 @@ fun touche(e: Etat, ev: KeyEvent, ecrit: Boolean): Boolean {
         KeyEvent.KEYCODE_PAGE_DOWN -> e.grossir(1 / 1.12f)
         KeyEvent.KEYCODE_B -> { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = false }
         KeyEvent.KEYCODE_E -> { e.outil = Outil.DESSIN; d.gomme = true; d.pipette = false }
-        KeyEvent.KEYCODE_I -> { e.outil = Outil.DESSIN; d.gomme = false; d.pipette = true }
+        KeyEvent.KEYCODE_I -> if (premier) e.pipette()
         KeyEvent.KEYCODE_U -> e.outil = Outil.ESTOMPE
         KeyEvent.KEYCODE_G -> e.outil = Outil.REMPLIR
         KeyEvent.KEYCODE_F -> e.outil = Outil.FORME

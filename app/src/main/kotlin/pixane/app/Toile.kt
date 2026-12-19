@@ -554,7 +554,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (s != null || prend) { // même si l'on a changé d'outil entre-temps
             crayon = null
             e.enTrait = false
-            if (s == null) { if (bon) e.crayons.pipette = false }
+            if (s == null) { if (bon) e.finPipette() }
             else if (s is Pinceau) { if (bon) e.retoucheFinie(s.finir()) else e.renoncerRetouche() }
             else if (bon) e.traitFini(feuille!!, s.finir())
             else s.renoncer()

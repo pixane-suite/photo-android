@@ -78,7 +78,6 @@ private fun apercu(b: Pointe, n: Int, l: Int, h: Int, couleur: Int): ImageEcran 
 fun PanneauDessin(e: Etat) {
     val d = e.crayons
     val k = LocalCouleurs.current
-    if (d.pipette) Text(stringResource(R.string.aide_pipette), fontSize = 14.sp)
     var calques by rememberSaveable { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pastille(stringResource(R.string.crayons), !calques) { calques = false }
@@ -89,7 +88,7 @@ fun PanneauDessin(e: Etat) {
     OptionsOutil(e)
     if (e.outil != Outil.REMPLIR && e.outil != Outil.ESTOMPE) ListeCrayons(e)
     TailleOpacite(d, e.outil != Outil.REMPLIR)
-    if (!d.gomme && e.outil != Outil.ESTOMPE) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(d) }
+    if (!d.gomme && e.outil != Outil.ESTOMPE) { Titre(stringResource(R.string.couleur_titre)); ChoixCouleur(e) }
     if (e.outil != Outil.REMPLIR) ChoixSymetrie(d)
     if (e.outil == Outil.DESSIN && !d.gomme) {
         Stabilite(d)
@@ -163,7 +162,20 @@ private fun Rond(v: Int, choisi: Boolean, f: () -> Unit) {
 }
 
 @Composable
-fun ChoixCouleur(d: ReglagesDessin) {
+fun ChoixCouleur(e: Etat) {
+    val d = e.crayons
+    val k = LocalCouleurs.current
+    val nom = stringResource(R.string.pipette)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color(d.couleur or OPAQUE)).border(1.dp, k.discret, RoundedCornerShape(10.dp)))
+        Row(
+            Modifier.clip(RoundedCornerShape(22.dp)).background(if (d.pipette) k.accentDoux else k.pastille)
+                .border(2.dp, if (d.pipette) k.trait else Color.Transparent, RoundedCornerShape(22.dp))
+                .clickable { e.pipette() }.semantics { selected = d.pipette }.heightIn(min = 44.dp).padding(horizontal = 14.dp),
+            Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+        ) { Icone(Traces.pipette); Text(nom, fontSize = 14.sp) }
+    }
+    if (d.pipette) Text(stringResource(R.string.aide_pipette), fontSize = 14.sp)
     for (ligne in PALETTE.chunked(6)) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { for (v in ligne) Rond(v, v == d.couleur) { d.couleur = v } }
     // teinte gardée à part : un gris n'en a pas, et elle ne doit pas sauter au rouge
     var hsv by remember { mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(d.couleur or OPAQUE, it) }) }

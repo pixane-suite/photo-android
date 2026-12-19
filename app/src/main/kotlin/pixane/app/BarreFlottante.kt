@@ -35,12 +35,12 @@ enum class Volet { CRAYONS, TAILLE, COULEUR, CALQUES, OUTILS }
 @Composable
 fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSize()) {
     val k = LocalCouleurs.current
-    val gaucher = Reglages(LocalContext.current).gaucher
+    val reglages = Reglages(LocalContext.current)
     val d = e.crayons
     val large = constraints.maxWidth; val haut = constraints.maxHeight
     val marge = with(LocalDensity.current) { 10.dp.roundToPx() }
     var barre by remember { mutableStateOf(IntSize.Zero) }
-    var part by remember { mutableStateOf(Pair(if (gaucher) 1f else 0f, 0.5f)) } // place dans l'écran, de 0 à 1 : suit la rotation
+    var part by remember { mutableStateOf(reglages.barre) } // place dans l'écran, de 0 à 1 : suit la rotation
     val libreX = (large - barre.width - 2 * marge).coerceAtLeast(1); val libreY = (haut - barre.height - 2 * marge).coerceAtLeast(1)
     val x = marge + (part.first * libreX).roundToInt(); val y = marge + (part.second * libreY).roundToInt()
     val tailles by rememberUpdatedState(libreX to libreY)
@@ -54,7 +54,7 @@ fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSi
         val nom = stringResource(R.string.deplacer_barre)
         Box(
             Modifier.size(52.dp, 30.dp).semantics { contentDescription = nom }.pointerInput(Unit) {
-                detectDragGestures { c, v ->
+                detectDragGestures(onDragEnd = { reglages.barre = part }, onDragCancel = { reglages.barre = part }) { c, v ->
                     c.consume()
                     part = Pair((part.first + v.x / tailles.first).coerceIn(0f, 1f), (part.second + v.y / tailles.second).coerceIn(0f, 1f))
                 }
@@ -100,7 +100,7 @@ fun BoxScope.BarreFlottante(e: Etat) = BoxWithConstraints(Modifier.matchParentSi
             when (v) {
                 Volet.CRAYONS -> ListeCrayons(e)
                 Volet.TAILLE -> { TailleOpacite(d); Stabilite(d) }
-                Volet.COULEUR -> ChoixCouleur(d)
+                Volet.COULEUR -> ChoixCouleur(e)
                 Volet.CALQUES -> PanneauCalques(e)
                 Volet.OUTILS -> {
                     FlowRow { BoutonsDessin(e, true) }

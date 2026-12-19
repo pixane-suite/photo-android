@@ -111,9 +111,26 @@ class Etat(private val c: Context) {
             outilActuel = v
             cadrer()
             derniers[onglet] = v
+            avantPipette = null
             crayons.estompe = v == Outil.ESTOMPE
             if (v != Outil.DESSIN) { crayons.gomme = false; crayons.pipette = false }
         }
+    private var avantPipette: Outil? = null // l'outil à retrouver une fois la couleur prise
+
+    /** Prendre une couleur dans l'image, puis retrouver l'outil que l'on avait ; une 2e fois : y renoncer. */
+    fun pipette() {
+        if (crayons.pipette) { finPipette(); return }
+        val avant = outil
+        outil = Outil.DESSIN
+        crayons.gomme = false
+        crayons.pipette = true
+        avantPipette = avant.takeIf { it == Outil.REMPLIR || it == Outil.FORME }
+        volet = null
+    }
+    fun finPipette() {
+        crayons.pipette = false
+        avantPipette?.let { outil = it }
+    }
     var texteMis by mutableStateOf<TexteMis?>(null) // texte pas encore posé : se modifie et se déplace
     var flottant by mutableStateOf<Flottant?>(null) // morceau ou image pas encore posé
     private var coupe: Map<Int, Bitmap?> = emptyMap() // les carreaux d'avant, là où il a été pris
