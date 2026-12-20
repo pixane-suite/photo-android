@@ -22,6 +22,7 @@ import pixane.coeur.Estompe
 import pixane.coeur.Image
 import pixane.coeur.Pointe
 import pixane.coeur.Trait
+import pixane.coeur.VARIANTES
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -127,7 +128,7 @@ class Dessin(override val l: Int, override val h: Int) : Image {
 }
 
 /** Un crayon de la liste ; numero : ceux que l'utilisateur a gardés (« Mon crayon 1 »). */
-class Modele(val cle: String, val brosse: Brosse, val pointe: Pointe, val numero: Int = 0)
+class Modele(val cle: String, val brosse: Brosse, val pointe: Pointe, val numero: Int = 0, val origine: String = cle)
 
 /** Les réglages du dessin ; chaque crayon garde les siens, même après avoir fermé l'application. */
 class ReglagesDessin(c: Context) {
@@ -135,42 +136,49 @@ class ReglagesDessin(c: Context) {
 
     val perso = mutableStateListOf<Modele>()
     private val regles = mutableStateMapOf<String, Pointe>() // crayons d'origine changés par l'utilisateur
-    private var choisi by mutableStateOf(Modele(Brosse.CRAYON.name, Brosse.CRAYON, Brosse.CRAYON.p))
+    private val origines = VARIANTES.map { Modele(it.cle, it.famille, it.p) }
+    private val parCle = origines.associateBy { it.cle }
+    private val derniers = mutableStateMapOf<Brosse, String>() // le dernier modèle pris dans chaque famille
+    private var choisi by mutableStateOf(origines[0])
     init {
         try {
             val a = JSONArray(p.getString("perso", "[]"))
-            for (i in 0 until a.length()) a.getJSONObject(i).let { j -> val b = Brosse.valueOf(j.getString("base")); perso.add(Modele(j.getString("cle"), b, lirePointe(j, b.p), j.getInt("numero"))) }
+            for (i in 0 until a.length()) a.getJSONObject(i).let { j -> val o = parCle[j.optString("modele")] ?: parCle.getValue(j.getString("base")); perso.add(Modele(j.getString("cle"), o.brosse, lirePointe(j, o.pointe), j.getInt("numero"), o.cle)) }
             val r = JSONObject(p.getString("regles", "{}")!!)
-            for (n in r.keys()) regles[n] = lirePointe(r.getJSONObject(n), Brosse.valueOf(n).p)
+            for (n in r.keys()) parCle[n]?.let { regles[n] = lirePointe(r.getJSONObject(n), it.pointe) }
+            for (b in Brosse.entries) p.getString("famille_${b.name}", null)?.let { derniers[b] = it }
         } catch (e: Exception) { android.util.Log.e("Pixane", "crayons", e) }
         modeles().find { it.cle == p.getString("crayon", null) }?.let { choisi = it }
     }
 
-    fun modeles() = Brosse.entries.map { Modele(it.name, it, it.p) } + perso
+    fun modeles() = origines + perso
+    fun modelesDe(b: Brosse) = modeles().filter { it.brosse == b }
+    /** Le modèle montré pour cette famille : le dernier pris. */
+    fun dernier(b: Brosse) = if (choisi.brosse == b) choisi else perso.find { it.cle == derniers[b] } ?: parCle[derniers[b]]?.takeIf { it.brosse == b } ?: parCle.getValue(b.name)
     val cle get() = choisi.cle
     val pointe get() = regles[cle] ?: choisi.pointe
     fun pointeDe(m: Modele) = regles[m.cle] ?: m.pointe
     val regle get() = cle in regles
-    fun choisir(m: Modele) { choisi = m; gomme = false; pipette = false }
+    fun choisir(m: Modele) { choisi = m; derniers[m.brosse] = m.cle; gomme = false; pipette = false }
     var brosse: Brosse
         get() = choisi.brosse
-        set(v) = choisir(Modele(v.name, v, v.p))
+        set(v) = choisir(parCle.getValue(v.name))
 
     fun regler(v: Pointe) {
         val i = perso.indexOfFirst { it.cle == cle }
-        if (i < 0) regles[cle] = v else { perso[i] = Modele(cle, choisi.brosse, v, perso[i].numero); choisi = perso[i] }
+        if (i < 0) regles[cle] = v else { perso[i] = Modele(cle, choisi.brosse, v, perso[i].numero, perso[i].origine); choisi = perso[i] }
     }
     fun remettre() { regles.remove(cle); garder() }
     fun garderPerso() {
         val t = taille(false); val o = opacite(false)
-        val m = Modele("P${System.currentTimeMillis()}", brosse, pointe, (perso.maxOfOrNull { it.numero } ?: 0) + 1)
+        val m = Modele("P${System.currentTimeMillis()}", brosse, pointe, (perso.maxOfOrNull { it.numero } ?: 0) + 1, choisi.origine)
         regles.remove(cle) // l'original redevient comme avant
         perso.add(m)
         choisir(m)
         tailles[m.cle] = t; opacites[m.cle] = o
         garder()
     }
-    fun supprimerPerso() { val b = brosse; perso.removeAll { it.cle == cle }; brosse = b; garder() }
+    fun supprimerPerso() { val o = parCle.getValue(choisi.origine); perso.removeAll { it.cle == cle }; choisir(o); garder() }
 
     private fun lirePointe(j: JSONObject, b: Pointe): Pointe {
         fun n(k: String) = j.getDouble(k).toFloat().coerceIn(0f, 1f)
@@ -183,6 +191,7 @@ class ReglagesDessin(c: Context) {
     var pipette by mutableStateOf(false) // le prochain toucher prend la couleur de l'image
     var couleur by mutableIntStateOf(p.getInt("couleur", 0x1F2328)) // 0xRRGGBB
     var stable by mutableFloatStateOf(p.getFloat("stable", 0.3f))
+    var redresser by mutableStateOf(p.getBoolean("redresser", true)) // stylet tenu immobile à la fin : trait remis au propre
     var sensible by mutableFloatStateOf(p.getFloat("sensible", 0.5f)) // plus haut : appuyer moins fort suffit
     var tolerance by mutableIntStateOf(p.getInt("tolerance", 48))
     var forme by mutableStateOf(Forme.LIGNE)
@@ -208,11 +217,14 @@ class ReglagesDessin(c: Context) {
 
     fun couleurUtilisee() { if (couleur !in recentes) { recentes.add(0, couleur); while (recentes.size > 6) recentes.removeAt(recentes.size - 1) } }
 
+    fun mettreRedresser(v: Boolean) { redresser = v; garder() }
+
     private fun garder() = p.edit().apply {
-        putString("crayon", cle); putInt("couleur", couleur); putFloat("stable", stable); putFloat("sensible", sensible); putInt("tolerance", tolerance)
+        putString("crayon", cle); putInt("couleur", couleur); putFloat("stable", stable); putBoolean("redresser", redresser); putFloat("sensible", sensible); putInt("tolerance", tolerance)
         putString("recentes", recentes.joinToString(","))
-        putString("perso", JSONArray(perso.map { ecrire(it.pointe).put("cle", it.cle).put("base", it.brosse.name).put("numero", it.numero) }).toString())
+        putString("perso", JSONArray(perso.map { ecrire(it.pointe).put("cle", it.cle).put("base", it.brosse.name).put("modele", it.origine).put("numero", it.numero) }).toString())
         putString("regles", JSONObject().also { j -> for ((n, v) in regles) j.put(n, ecrire(v)) }.toString())
+        for ((b, n) in derniers) putString("famille_${b.name}", n)
         for ((n, v) in tailles) putFloat("taille_$n", v)
         for ((n, v) in opacites) putFloat("opacite_$n", v)
     }.apply()
@@ -222,7 +234,7 @@ class ReglagesDessin(c: Context) {
         if (!efface && !estompe) couleurUtilisee()
         garder()
         val copies = symetrie.copies(d.l, d.h)
-        val t = max(1f, points(d, efface))
+        val t = max(0.05f, points(d, efface))
         if (estompe && !efface) return Estompe(d, t, opacite(false), copies)
         // la gomme a toujours un bord net, quel que soit le crayon
         return Crayon(d, if (efface) Brosse.FEUTRE.p else pointe, t, couleur, opacite(efface), efface, if (droit) 0f else stable, graine, verrou, copies)

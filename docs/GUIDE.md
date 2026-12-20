@@ -55,10 +55,12 @@ Le nom d'un bouton s'affiche en gardant le doigt dessus, ou en passant la souris
 
 ## Onglet Dessin
 
-- **11 crayons et pinceaux** : crayon, stylo, plume, calligraphie, feutre, surligneur, fusain, pastel, gouache, aquarelle,
-  aérographe. Chacun garde sa taille et son opacité ; il se règle et se garde comme **votre crayon**.
+- **145 crayons et pinceaux** en 14 familles : crayon, stylo, plume, calligraphie, feutre, surligneur, fusain, pastel, gouache, aquarelle,
+  aérographe, craie, huile, bombe. Toucher une famille montre ses modèles. Chacun garde sa taille (dès 0,1) et son opacité ; il se règle et se garde comme **votre crayon**.
+- **Gomme** comme une vraie (opacité sous 100 %) : chaque passage enlève un peu plus, sans lever. **Tenir pour redresser** : la
+  pointe immobile à la fin d'un trait le rend droit, ou en fait une courbe lisse.
 - **Stylet** : la pression et l'inclinaison changent le trait ; son bouton ou sa gomme efface ; la main posée ne dessine pas.
-- **Gomme**, **Estompe**, **Remplir** (avec tolérance), **Formes** (ligne, flèche, rectangle, ovale, triangle), **Sélection**
+- **Gomme**, **Estompe**, **Remplir** (avec tolérance), **Formes** (ligne, courbe à tirer, flèche, rectangle, ovale, triangle), **Sélection**
   (déplacer, agrandir, tourner, copier, retourner), **Insérer une image**, **Pipette**.
 - **Symétrie** : gauche / droite, haut / bas, quatre, rosace.
 - **Calques** : opacité, mélanges Normal, Multiplier, Éclaircir et Incruster, « Ne peindre que sur le déjà peint ».
@@ -105,7 +107,8 @@ Une autre tablette ira plus vite ou plus lentement.
 - **Couleur** : bordeaux, rouge, orange, vert, turquoise, bleu, violet. Le thème clair ou sombre suit la tablette.
 - **Toute l'interface** (75 à 200 %), **Texte** (80 à 150 %), **Icônes** (quatre tailles).
 - **Main qui dessine** : gauche ou droite.
-- **Façons de travailler** : doigt, souris, pavé tactile, clavier, gestes, chacun avec son interrupteur.
+- **Façons de travailler** : doigt, souris, pavé tactile, clavier, gestes, chacun avec son interrupteur ; et de quoi **bloquer la rotation** de la
+  page ou de l'écran.
 - **Autre IA**, **Guide et tutoriels**, **À propos** (licence, éléments tiers, nouvelles versions, signaler un problème).
 
 ## Mettre à jour

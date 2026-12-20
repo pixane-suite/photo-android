@@ -83,6 +83,7 @@ def t06():
 
 def tableau():
     """Page blanche, puis les trois calques du voilier (ciel, mer, bateau : D:/dev-pixane/android/dessin), insérés à la taille de la page."""
+    sh("content delete --uri content://media/external/images/media --where \"_display_name LIKE 'Pixane_%'\"")  # images du banc d'essai : elles passeraient devant
     t.toucher("page_blanche", lequel=0); t.toucher("^page_paysage"); t.pret(); t.toucher("onglet_dessin")
     for n in ("ciel", "mer", "bateau"):
         sh(f"rm -f /sdcard/Pictures/calque-*.png")
@@ -94,7 +95,7 @@ def tableau():
         t.ou("poser_ici")
         t.trait([(1675 + 13.05 * k, 1155 + 8.15 * k) for k in range(21)])
         t.toucher("poser_ici"); t.pret()
-    t.toucher("dessiner", "b_gouache"); couleur("#C62828")
+    t.toucher("dessiner", "b_gouache", "b_gouache"); couleur("#C62828")  # deux fois : ouvrir puis ranger les modèles
     t.trait([(864 + 4 * k, 424) for k in range(10)])  # le pavillon : la couleur entre dans « Récentes »
 
 
@@ -107,7 +108,8 @@ def t08():
     t.capture("09-1", ["^calques", "c_ajouter", ("^c_masquer", 0), "^c_opacite", "melange"])
     t.toucher("plein"); t.toucher("couleur")
     t.capture("12-1", ["deplacer_barre", "outils", "couleur", "plein_sortir"], (0, 0, 2560, 1600))
-    t.toucher("couleur", "plein_sortir")
+    t.toucher("couleur", "plein_sortir", "^crayons", "b_stylo"); time.sleep(2)
+    t.capture("08-3", ["b_stylo", "^modeles_voir", "v_stylo_bille"])
 
 
 def t10():
@@ -135,6 +137,15 @@ def t10b():
     for code, x, y in (("#FFC928", 1510, 490), ("#C62828", 775, 700)):
         couleur(code); sh(f"input stylus tap {x} {y}"); time.sleep(1.2); t.pret()
     t.toucher("formes"); t.capture("10-1", ["formes", "f_rectangle", "regulier", "remplir"])
+
+
+def t10c():
+    t.relancer(); t.toucher("page_blanche", lequel=0); t.toucher("^page_paysage"); t.pret(); t.toucher("onglet_dessin", "b_plume"); couleur("#8E1F3B")
+    t.toucher("formes", "f_courbe")
+    t.trait([(350 + 60 * k, 1000) for k in range(21)]); t.trait([(750, 1000 - 40 * k) for k in range(11)]); t.trait([(1150, 1000 - 12 * k) for k in range(11)])
+    t.toucher("poser_ici")
+    t.trait([(350 + 60 * k, 700) for k in range(21)]); t.trait([(750, 700 - 34 * k) for k in range(11)]); t.trait([(1150, 700 + 24 * k) for k in range(11)])
+    t.capture("10-3", ["f_courbe", (690, 360), "poser_ici"])
 
 
 def t12():

@@ -6,7 +6,7 @@
 
 ## Shapes, then colour
 
-- **Shapes** tool (**1**), then choose line, arrow, rectangle (**2**), oval or triangle.
+- **Shapes** tool (**1**), then choose line, curve, arrow, rectangle (**2**), oval or triangle.
 - Drag from one corner to the other. The line is that of the selected pencil.
 - **Regular** (**3**) gives a true square or circle; **Filled** colours the inside.
 - **Fill** tool (**4**): choose a colour, then touch the inside of a closed area.
@@ -14,6 +14,15 @@
 ![A house made with shapes](images/10-1.webp)
 
 If the colour leaks out, there is a gap in the line: close it, or lower the **Tolerance**.
+
+## Straight lines and curves
+
+- **Line**: drag from one end to the other. With **Regular**, it snaps every 15 degrees (horizontal, vertical…).
+- **Curve** (**1**): drag from the start to the end, then pull the white points (**2**) to bend the line. Pulling the line itself
+  moves it.
+- Touch beside it, or **Put down** (**3**): the curve is painted with the selected pencil. **Undo** gives it up.
+
+![A curve to pull](images/10-3.webp)
 
 ## Symmetry
 

@@ -135,7 +135,8 @@ class Etat(private val c: Context) {
     var texteMis by mutableStateOf<TexteMis?>(null) // texte pas encore posé : se modifie et se déplace
     var flottant by mutableStateOf<Flottant?>(null) // morceau ou image pas encore posé
     private var coupe: Map<Int, Bitmap?> = emptyMap() // les carreaux d'avant, là où il a été pris
-    val enAttente get() = texteMis != null || flottant != null || !reglage.neutre || recadre?.entier(photo!!.width, photo!!.height) == false
+    var courbe by mutableStateOf<Courbe?>(null) // courbe pas encore posée
+    val enAttente get() = texteMis != null || flottant != null || courbe != null || !reglage.neutre || recadre?.entier(photo!!.width, photo!!.height) == false
     val peutRevenir get() = occupe == null && (peutAnnuler || enAttente)
 
     var recadre by mutableStateOf<Recadrage?>(null) // l'outil Recadrer est en main
@@ -225,7 +226,7 @@ class Etat(private val c: Context) {
     /** Taille de l'outil en main : crayon, gomme ou pinceau du choix. */
     fun grossir(f: Float) {
         if (outil == Outil.RETOUCHE) tailleRetouche = (tailleRetouche * f).coerceIn(8f, 500f)
-        else if (onglet == Onglet.DESSIN) crayons.mettreTaille((crayons.taille() * f).coerceIn(1f, 400f))
+        else if (onglet == Onglet.DESSIN) crayons.mettreTaille((crayons.taille() * f).coerceIn(0.1f, 400f))
         else taille = (taille * f).coerceIn(8f, 160f)
         version++
     }
@@ -522,7 +523,8 @@ class Etat(private val c: Context) {
     private fun peindrePapier(v: Int) { papier = v; photo!!.eraseColor(v or (0xFF shl 24)); version++ }
 
     fun annuler() {
-        if (flottant != null) { dessin.remettre(coupe); flottant = null; version++ }
+        if (courbe != null) courbe = null
+        else if (flottant != null) { dessin.remettre(coupe); flottant = null; version++ }
         else if (texteMis != null) texteMis = null
         else if (!reglage.neutre) oublierReglage()
         else if (enAttente) cadrer()
@@ -543,10 +545,12 @@ class Etat(private val c: Context) {
         }
     }
 
-    fun tracerForme(p: List<Pair<Float, Float>>) {
+    fun poserCourbe() { val k = courbe ?: return; if (!libre()) return; courbe = null; tracerForme(k.points(), courbe = true) }
+
+    fun tracerForme(p: List<Pair<Float, Float>>, courbe: Boolean = false) {
         if (!libre() || p.size < 2) return
         val d = dessin; val verrou = calques[actif].verrou
-        if (crayons.pleine && crayons.forme.fermee) {
+        if (!courbe && crayons.pleine && crayons.forme.fermee) {
             crayons.couleurUtilisee()
             val tout = Path()
             for (t in crayons.symetrie.copies(d.l, d.h)) p.forEachIndexed { i, (x, y) ->
@@ -561,7 +565,7 @@ class Etat(private val c: Context) {
             poserSur(d, r, emptyMap()) { it.drawPath(tout, encre) }
         } else {
             val t = crayons.trait(d, false, 1, verrou, droit = true)
-            for ((x, y) in p) repeat(2) { t.point(x, y, 0.6f, 0f, 0f) } // deux fois : les coins restent nets
+            for ((x, y) in p) repeat(if (courbe) 1 else 2) { t.point(x, y, 0.6f, 0f, 0f) } // deux fois : les coins restent nets
             traitFini(d, t.finir())
         }
     }
@@ -602,6 +606,7 @@ class Etat(private val c: Context) {
     }
 
     fun poserFlottant() {
+        poserCourbe()
         val f = flottant ?: return
         val c = coupe
         flottant = null

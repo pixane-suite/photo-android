@@ -202,7 +202,7 @@ fun Ecran(e: Etat) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
-                    it.contentDescription = "${e.version} ${e.opaciteVue} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.opaciteVue} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.courbe} ${if (e.courbe != null) "${e.crayons.couleur} ${e.crayons.taille(false)} ${e.crayons.opacite(false)}" else ""} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
                     it.prendreClavier()
                     it.invalidate()
                 }
@@ -339,7 +339,7 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
         ) { Icone(Traces.oeil) }
         Bouton(Traces.ajuster, stringResource(R.string.ajuster), photo) { e.ajuster++ }
         Bouton(Traces.plein, stringResource(R.string.plein), photo) { e.plein = true }
-        Bouton(Traces.tailles, stringResource(R.string.affichage), f = tailles)
+        Bouton(Traces.engrenage, stringResource(R.string.affichage), f = tailles)
         Bouton(Traces.montre, stringResource(R.string.mesures), f = mesures)
     }
 }

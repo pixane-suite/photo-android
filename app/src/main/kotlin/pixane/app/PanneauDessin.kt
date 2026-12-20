@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,9 @@ private fun nomDe(b: Brosse) = when (b) {
     Brosse.GOUACHE -> R.string.b_gouache
     Brosse.AQUARELLE -> R.string.b_aquarelle
     Brosse.AEROGRAPHE -> R.string.b_aerographe
+    Brosse.CRAIE -> R.string.b_craie
+    Brosse.HUILE -> R.string.b_huile
+    Brosse.BOMBE -> R.string.b_bombe
 }
 
 private const val OPAQUE = 0xFF shl 24
@@ -104,7 +108,7 @@ fun TailleOpacite(d: ReglagesDessin, taille: Boolean = true) {
     if (taille) {
         val n = d.taille()
         Text("${stringResource(R.string.taille)} : ${if (n < 10) "%.1f".format(n) else n.roundToInt()}", fontSize = 14.sp)
-        Curseur(sqrt(n), { d.mettreTaille(it * it) }, valueRange = 1f..20f) // au carré : précis pour les petites tailles
+        Curseur(sqrt(n), { d.mettreTaille(it * it) }, valueRange = 0.3163f..20f) // au carré : précis pour les petites tailles
     }
     Text("${stringResource(if (d.estompe) R.string.force else R.string.opacite)} : ${(d.opacite() * 100).roundToInt()} %", fontSize = 14.sp)
     Curseur(d.opacite(), { d.mettreOpacite(it) }, valueRange = 0.05f..1f)
@@ -114,41 +118,64 @@ fun TailleOpacite(d: ReglagesDessin, taille: Boolean = true) {
 fun Stabilite(d: ReglagesDessin) {
     Text("${stringResource(R.string.stable)} : ${(d.stable * 100).roundToInt()} %", fontSize = 14.sp)
     Curseur(d.stable, { d.stable = it }, valueRange = 0f..1f)
+    Pastille(stringResource(R.string.redresser_trait), d.redresser) { d.mettreRedresser(!d.redresser) }
+    Text(stringResource(R.string.aide_redresser), fontSize = 13.sp, color = LocalCouleurs.current.discret)
 }
 
+/** Les familles de crayons, et sous celle qui est choisie, tous ses modèles avec un vrai trait. */
 @Composable
 fun ListeCrayons(e: Etat) {
     val d = e.crayons
     val k = LocalCouleurs.current
     val points = with(LocalDensity.current) { 80.dp.roundToPx() to 32.dp.roundToPx() }
     val vues = remember { mutableStateMapOf<String, ImageEcran>() }
-    val liste = d.modeles()
-    val pointes = liste.map { d.pointeDe(it) }
+    var ouvert by rememberSaveable { mutableStateOf(false) }
+    val famille = d.brosse
+    val modeles = d.modelesDe(famille)
+    val vus = Brosse.entries.map { d.dernier(it) } + if (ouvert) modeles else emptyList()
+    val pointes = vus.map { d.pointeDe(it) }
     val faites = remember { HashMap<String, Any>() } // ne refaire que l'aperçu qui change
     val encre = k.texte.toArgb() and 0xFFFFFF
     LaunchedEffect(encre, points, pointes) {
-        liste.forEachIndexed { i, b ->
+        vus.forEachIndexed { i, b ->
             val quoi = Triple(encre, points, pointes[i])
             if (faites[b.cle] != quoi) { vues[b.cle] = withContext(Dispatchers.Default) { apercu(pointes[i], i, points.first, points.second, encre) }; faites[b.cle] = quoi }
         }
     }
-    for (rang in liste.chunked(3)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-        for (b in rang) {
-            val choisi = b.cle == d.cle && !d.gomme
-            val nom = if (b.numero > 0) stringResource(R.string.mon_crayon, b.numero) else stringResource(nomDe(b.brosse))
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (choisi) k.accentDoux else k.pastille)
-                    .border(2.dp, if (choisi) k.trait else Color.Transparent, RoundedCornerShape(10.dp))
-                    .clickable { if (e.outil != Outil.FORME) e.outil = Outil.DESSIN; d.choisir(b) }.semantics { contentDescription = nom; selected = choisi }.padding(vertical = 6.dp, horizontal = 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+    @Composable
+    fun RowScope.Case(m: Modele, nom: String, choisi: Boolean, f: () -> Unit) = Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (choisi) k.accentDoux else k.pastille)
+            .border(2.dp, if (choisi) k.trait else Color.Transparent, RoundedCornerShape(10.dp))
+            .clickable { if (e.outil != Outil.FORME) e.outil = Outil.DESSIN; f() }.semantics { contentDescription = nom; selected = choisi }.padding(vertical = 6.dp, horizontal = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(32.dp)) { vues[m.cle]?.let { Image(it, null, Modifier.fillMaxSize()) } }
+        Text(nom, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    for (rang in Brosse.entries.chunked(3)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+            // toucher une autre famille ouvre ses modèles ; retoucher la même les range ou les ressort
+            for (b in rang) Case(d.dernier(b), stringResource(nomDe(b)), b == famille && !d.gomme) { ouvert = b != famille || d.gomme || !ouvert; d.choisir(d.dernier(b)) }
+            repeat(3 - rang.size) { Spacer(Modifier.weight(1f)) }
+        }
+        if (famille in rang && !d.gomme) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, k.trait, RoundedCornerShape(12.dp)).padding(6.dp), Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { ouvert = !ouvert }.heightIn(min = 44.dp).padding(horizontal = 8.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
-                Box(Modifier.fillMaxWidth().height(32.dp)) { vues[b.cle]?.let { Image(it, null, Modifier.fillMaxSize()) } }
-                Text(nom, fontSize = 11.sp, maxLines = 1)
+                Text("${stringResource(nomDe(famille))} : ${nomDe(d.dernier(famille))}", Modifier.weight(1f), fontSize = 14.sp)
+                Text("${stringResource(R.string.modeles_voir)} (${modeles.size}) ${if (ouvert) "▴" else "▾"}", fontSize = 13.sp, color = k.trait)
+            }
+            if (ouvert) for (r in modeles.chunked(3)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+                for (m in r) Case(m, nomDe(m), m.cle == d.cle) { d.choisir(m) }
+                repeat(3 - r.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        repeat(3 - rang.size) { Spacer(Modifier.weight(1f)) }
     }
 }
+
+@Composable
+private fun nomDe(m: Modele) = if (m.numero > 0) stringResource(R.string.mon_crayon, m.numero) else stringResource(NOMS_MODELES[m.cle] ?: R.string.v_classique)
 
 @Composable
 private fun Rond(v: Int, choisi: Boolean, f: () -> Unit) {

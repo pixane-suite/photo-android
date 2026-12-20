@@ -26,6 +26,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -280,7 +281,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         for (b in pixane.coeur.Brosse.entries) {
             e.crayons.brosse = b
             e.crayons.couleur = 0xC62828 + b.ordinal * 0x1B17
-            val y = 0.06f + 0.085f * b.ordinal
+            val y = 0.05f + 0.065f * b.ordinal
             mesurer("Dessiner " + b.name.lowercase()) { trait((0..40).map { 0.05f + 0.35f * it / 40 to y + 0.02f * sin(it / 5f) }, stylet, 500) }
         }
         val dessine = copie()
@@ -294,9 +295,9 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("bouton gomme", !copie().sameAs(gomme))
         e.annuler()
         verifier("annuler rend le trait", copie().sameAs(gomme))
-        repeat(12) { e.annuler() }
+        repeat(pixane.coeur.Brosse.entries.size + 1) { e.annuler() }
         verifier("tout annulé : photo intacte", copie().sameAs(sansDessin))
-        repeat(12) { e.retablir() }
+        repeat(pixane.coeur.Brosse.entries.size + 1) { e.retablir() }
         verifier("tout rétabli", copie().sameAs(gomme))
         val souris = MotionEvent.TOOL_TYPE_MOUSE
         val place = t.versEcran(0f, 0f)
@@ -329,6 +330,14 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         e.ajuster++
         delay(200)
         verifier("page redressée", angle() == 0f)
+        val reglages = Reglages(c); val avantBlocage = reglages[Reglages.Entree.PAGE]
+        reglages[Reglages.Entree.PAGE] = true
+        val coin = t.versEcran(0f, 0f)
+        doigts((0..30).map { val a = it / 30f * PI.toFloat() / 6; val r = 300 + 3 * it; listOf(w - r * cos(a) to h - r * sin(a), w + r * cos(a) to h + r * sin(a)) }, 16)
+        verifier("rotation de la page bloquée, zoom gardé", angle() == 0f && t.versEcran(0f, 0f).let { abs(it[0] - coin[0]) > 20 })
+        reglages[Reglages.Entree.PAGE] = avantBlocage
+        e.ajuster++
+        delay(200)
         // remplir, formes, symétrie, estompe, sélection, crayon personnel : sur un calque à part, retiré ensuite
         val avantOutils = copie()
         e.ajouterCalque()
@@ -362,10 +371,55 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         mesurer("Rosace") { trait((0..20).map { 0.5f + 0.1f * it / 20 to 0.45f - 0.2f * it / 20 }, stylet, 400) }
         verifier("symétrie", peint(0.55f, 0.35f) && peint(0.45f, 0.35f) && peint(0.55f, 0.65f) && peint(0.45f, 0.65f))
         e.crayons.symetrie = Symetrie.AUCUNE
+        // courbe à tirer, trait remis au propre, vraie gomme
+        e.ajouterCalque()
+        fun rienDePeint() = e.dessin.lire(0, 0, l1, h1).all { it ushr 24 == 0 }
+        fun reste(x: Float, y: Float) = e.dessin.lire((x * l1).toInt(), (y * h1).toInt(), 1, 1)[0] ushr 24
+        e.outil = Outil.FORME
+        e.crayons.forme = Forme.COURBE
+        mesurer("Courbe : la ligne") { trait(listOf(0.2f to 0.5f, 0.3f to 0.5f, 0.5f to 0.5f), stylet, 200) }
+        verifier("courbe en attente, rien de peint", e.courbe != null && e.dessin.vide())
+        mesurer("Courbe : tirer un point") { trait(listOf(0.3f to 0.5f, 0.3f to 0.45f, 0.3f to 0.4f), stylet, 200) }
+        verifier("point tiré", e.courbe!!.p.let { abs(it[2] / l1 - 0.3f) < 0.01f && abs(it[3] / h1 - 0.4f) < 0.01f })
+        trait(listOf(0.8f to 0.8f), stylet, 50)
+        verifier("posée en touchant à côté", e.courbe == null && e.dessin.lire((0.3f * l1).toInt(), (0.4f * h1).toInt() - 3, 1, 7).any { it ushr 24 > 60 } && !peint(0.3f, 0.5f))
+        e.annuler()
+        verifier("un seul Annuler", rienDePeint())
+        e.crayons.forme = Forme.LIGNE
+        e.outil = Outil.DESSIN
+        e.crayons.redresser = true
+        e.crayons.mettreTaille(5f)
+        val tremble = (0..40).map { 0.2f + 0.3f * it / 40 to 0.5f + 0.012f * sin(it / 2f) }
+        mesurer("Trait tenu") { trait(tremble + List(40) { tremble.last() }, stylet, 2400) }
+        val droit = (0..20).count { i -> val x = 0.21f + 0.28f * i / 20; val y = 0.5f + (tremble.last().second - 0.5f) * (x - 0.2f) / 0.3f; e.dessin.lire((x * l1).toInt(), (y * h1).toInt() - 3, 1, 7).any { it ushr 24 > 60 } }
+        verifier("tenu : droit ($droit sur 21)", droit == 21)
+        e.annuler()
+        verifier("un seul Annuler", rienDePeint())
+        mesurer("Trait pas tenu") { trait(tremble, stylet, 400) }
+        val libre = (0..20).count { i -> val x = 0.21f + 0.28f * i / 20; val y = 0.5f + (tremble.last().second - 0.5f) * (x - 0.2f) / 0.3f; e.dessin.lire((x * l1).toInt(), (y * h1).toInt() - 3, 1, 7).any { it ushr 24 > 60 } }
+        verifier("pas tenu : reste à main levée ($libre sur 21)", libre < 18)
+        e.annuler()
+        e.crayons.mettreTaille(20f)
+        trait((0..20).map { 0.2f + 0.3f * it / 20 to 0.5f }, stylet, 200)
+        e.crayons.gomme = true
+        e.crayons.mettreOpacite(0.5f)
+        trait((0..20).map { 0.3f to 0.45f + 0.1f * it / 20 }, stylet, 200)
+        trait((0..80).map { 0.4f to 0.45f + 0.1f * (if (it / 20 % 2 == 0) it % 20 else 20 - it % 20) / 20 }, stylet, 800)
+        verifier("gomme à 50 %% : reste %d après un passage, %d après quatre sans lever (sur 255)".format(reste(0.3f, 0.5f), reste(0.4f, 0.5f)), reste(0.3f, 0.5f) in 60..200 && reste(0.4f, 0.5f) < 40)
+        e.crayons.mettreOpacite(1f)
+        e.crayons.gomme = false
+        e.crayons.mettreTaille(5f)
+        e.supprimerCalque()
         e.crayons.regler(e.crayons.pointe.copy(grain = 0.9f, dur = 0.2f))
         e.crayons.garderPerso()
         verifier("crayon personnel", e.crayons.perso.size > 0 && e.crayons.pointe.grain == 0.9f && ReglagesDessin(c).let { it.perso.size == e.crayons.perso.size && it.pointe.grain in 0.89f..0.91f })
         e.crayons.supprimerPerso()
+        for (m in e.crayons.modeles().filter { it.cle == "STYLO_NEON" || it.cle == "CRAYON_6B" }) e.crayons.choisir(m)
+        verifier("modèles : tous ont un nom", e.crayons.modeles().all { it.numero > 0 || it.cle == it.brosse.name || it.cle in NOMS_MODELES })
+        e.crayons.garderPerso()
+        verifier("crayon gardé depuis un modèle", ReglagesDessin(c).let { r -> r.perso.last().origine == "STYLO_NEON" && r.perso.last().pointe.neon && r.dernier(pixane.coeur.Brosse.CRAYON).cle == "CRAYON_6B" })
+        e.crayons.supprimerPerso()
+        verifier("retour au modèle", e.crayons.cle == "STYLO_NEON")
         e.supprimerCalque()
         verifier("calque retiré", copie().sameAs(avantOutils))
         val unCalque = copie()

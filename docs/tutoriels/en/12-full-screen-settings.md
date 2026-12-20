@@ -16,7 +16,7 @@
 
 ## Settings
 
-- Top right, the button with an **A** and an arrow.
+- Top right, the **gear**.
 
 ![The settings](images/12-2.webp)
 
@@ -24,6 +24,8 @@
 - The whole interface (**2**), the text and the icons: larger or smaller.
 - Drawing hand (**3**): for left-handed people, the tools move to the other side.
 - Ways of working (**4**): finger, mouse, touchpad, keyboard and gestures can each be turned on or off. The pen always works.
+- **Lock page rotation**: two fingers no longer turn it. **Lock screen rotation**: the picture stays the same way up when the
+  tablet is turned.
 
 With a keyboard, **Shortcuts…** gives the list: **B** draw, **E** eraser, **I** colour picker, **Ctrl + Z** undo…
 

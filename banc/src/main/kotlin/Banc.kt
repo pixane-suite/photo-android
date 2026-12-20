@@ -13,6 +13,9 @@ class ImagePc(val b: BufferedImage) : Image {
 // effacer photo dossier x y [x y…]   (points en pixels, « x0 y0 x1 y1 cadre » : un cadre)  |  agrandir photo dossier 2|4
 fun main(a: Array<String>) {
     if (a[0] == "planche") return planche(a[1])
+    if (a[0] == "modeles") return modeles(a[1])
+    if (a[0] == "cases") return cases(a[1])
+    if (a[0] == "lignes") return lignes(a.getOrNull(1))
     if (a[0] == "tracer") return tracer(a[1], a[2], a.getOrNull(3))
     val lue = ImageIO.read(File(a[1]))
     val img = BufferedImage(lue.width, lue.height, BufferedImage.TYPE_INT_ARGB).also { it.graphics.drawImage(lue, 0, 0, null) }

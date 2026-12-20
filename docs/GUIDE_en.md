@@ -53,10 +53,12 @@ The name of a button appears when you hold it, or when the mouse passes over it.
 
 ## Drawing tab
 
-- **11 pencils and brushes**: pencil, pen, ink pen, calligraphy, marker, highlighter, charcoal, pastel, gouache, watercolour,
-  airbrush. Each one keeps its size and opacity; you can adjust it and keep it as **your own pencil**.
+- **145 pencils and brushes** in 14 families: pencil, pen, ink pen, calligraphy, marker, highlighter, charcoal, pastel, gouache, watercolour,
+  airbrush, chalk, oil paint, spray can. Touch a family to see its types. Each one keeps its size (from 0.1) and opacity; you can adjust it and keep it as **your own pencil**.
+- **Eraser** like a real one (opacity below 100%): each pass removes a little more, without lifting. **Hold to straighten**: a tip
+  kept still at the end of a stroke makes it straight, or a smooth curve.
 - **Pen**: pressure and tilt change the line; its button or its eraser rubs out; a resting hand does not draw.
-- **Eraser**, **Smudge**, **Fill** (with tolerance), **Shapes** (line, arrow, rectangle, oval, triangle), **Select** (move, enlarge,
+- **Eraser**, **Smudge**, **Fill** (with tolerance), **Shapes** (line, curve to pull, arrow, rectangle, oval, triangle), **Select** (move, enlarge,
   turn, copy, mirror), **Insert an image**, colour picker.
 - **Symmetry**: left / right, top / bottom, four, rosette.
 - **Layers**: opacity, four blending modes, paint only on what is already painted.
@@ -101,7 +103,8 @@ Another tablet will be faster or slower.
 - **Colour**: burgundy, red, orange, green, turquoise, blue, purple. The light or dark theme follows the tablet.
 - The whole interface (75 to 200 %), text (80 to 150 %), icons (four sizes).
 - Drawing hand: left or right.
-- Ways of working: finger, mouse, touchpad, keyboard, gestures, each with its own switch.
+- Ways of working: finger, mouse, touchpad, keyboard, gestures, each with its own switch; and **locks for the rotation** of the page or of the
+  screen.
 - **Another AI**, **Guide and tutorials**, **About** (licence, third-party components, new versions, report a problem).
 
 ## Updating

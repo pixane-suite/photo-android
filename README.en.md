@@ -21,6 +21,12 @@ Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs w
 
 *Filmed in the app. This boat is entirely imaginary: no photo was used. A script gave the brush strokes (166,000) to the real brushes of Pixane Photo, on three layers; the long parts are sped up, and marked as such. [Watch the large video](https://github.com/pixane-suite/photo-android/releases/download/v0.1.0/Pixane-Photo-Android-voilier.mp4) · [the finished painting](docs/voilier.jpg)*
 
+## 145 pencils and brushes
+
+![The stroke of each of the 145 pencils and brushes, by family](docs/images/crayons-en.webp)
+
+*Drawn by the app's own engine. Touch the picture to enlarge it.*
+
 ## What the app can do
 
 Three tabs, on the same image:
@@ -33,9 +39,9 @@ Three tabs, on the same image:
 - Text
 
 **Drawing**
-- **11 pencils and brushes**: pencil, pen, ink pen, calligraphy, marker, highlighter, charcoal, pastel, gouache, watercolour, airbrush; and your own
+- **145 pencils and brushes**: pencil, pen, ink pen, calligraphy, marker, highlighter, charcoal, pastel, gouache, watercolour, airbrush, chalk, oil paint, spray can; and your own
 - **Pen pressure and tilt**, its eraser and its button; a hand resting on the screen does not draw
-- **Layers**, opacity and blending; eraser, smudge, fill, shapes, symmetry and rosette, selection to move, inserted image, colour picker
+- **Layers**, opacity and blending; real eraser, smudge, fill, shapes, straight lines and curves, symmetry and rosette, selection to move, inserted image, colour picker
 - On a photo or a blank page, also in **full screen**; for right- or **left-handed** people
 
 **AI, on the tablet**
@@ -147,10 +153,12 @@ The name of a button appears when you hold it, or when the mouse passes over it.
 
 ### Drawing tab
 
-- **11 pencils and brushes**: pencil, pen, ink pen, calligraphy, marker, highlighter, charcoal, pastel, gouache, watercolour,
-  airbrush. Each one keeps its size and opacity; you can adjust it and keep it as **your own pencil**.
+- **145 pencils and brushes** in 14 families: pencil, pen, ink pen, calligraphy, marker, highlighter, charcoal, pastel, gouache, watercolour,
+  airbrush, chalk, oil paint, spray can. Touch a family to see its types. Each one keeps its size (from 0.1) and opacity; you can adjust it and keep it as **your own pencil**.
+- **Eraser** like a real one (opacity below 100%): each pass removes a little more, without lifting. **Hold to straighten**: a tip
+  kept still at the end of a stroke makes it straight, or a smooth curve.
 - **Pen**: pressure and tilt change the line; its button or its eraser rubs out; a resting hand does not draw.
-- **Eraser**, **Smudge**, **Fill** (with tolerance), **Shapes** (line, arrow, rectangle, oval, triangle), **Select** (move, enlarge,
+- **Eraser**, **Smudge**, **Fill** (with tolerance), **Shapes** (line, curve to pull, arrow, rectangle, oval, triangle), **Select** (move, enlarge,
   turn, copy, mirror), **Insert an image**, colour picker.
 - **Symmetry**: left / right, top / bottom, four, rosette.
 - **Layers**: opacity, four blending modes, paint only on what is already painted.
@@ -195,7 +203,8 @@ Another tablet will be faster or slower.
 - **Colour**: burgundy, red, orange, green, turquoise, blue, purple. The light or dark theme follows the tablet.
 - The whole interface (75 to 200 %), text (80 to 150 %), icons (four sizes).
 - Drawing hand: left or right.
-- Ways of working: finger, mouse, touchpad, keyboard, gestures, each with its own switch.
+- Ways of working: finger, mouse, touchpad, keyboard, gestures, each with its own switch; and **locks for the rotation** of the page or of the
+  screen.
 - **Another AI**, **Guide and tutorials**, **About** (licence, third-party components, new versions, report a problem).
 
 ### Updating

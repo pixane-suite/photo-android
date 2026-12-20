@@ -48,11 +48,12 @@ class Reglages(c: Context) {
         ICONES("taille_icones", listOf(20, 26, 32, 40), 26),
     }
 
-    /** Les façons de travailler ; toutes permises d'office. Le stylet et les boutons de l'application marchent toujours. */
-    enum class Entree(val nom: Int, val aide: Int) {
+    /** Les façons de travailler ; toutes permises d'office, aucune rotation bloquée. Le stylet et les boutons de l'application marchent toujours. */
+    enum class Entree(val nom: Int, val aide: Int, val normale: Boolean = true) {
         DOIGT(R.string.e_doigt, R.string.e_doigt_aide), SOURIS(R.string.e_souris, R.string.e_souris_aide),
         PAVE(R.string.e_pave, R.string.e_pave_aide), CLAVIER(R.string.e_clavier, R.string.e_clavier_aide),
         GESTES(R.string.e_gestes, R.string.e_gestes_aide),
+        PAGE(R.string.e_page, R.string.e_page_aide, false), ECRAN(R.string.e_ecran, R.string.e_ecran_aide, false),
     }
 
     /** Couleurs au choix, pour le thème clair puis sombre : la surface des boutons, et le trait (icônes, petits textes) qui doit rester lisible. */
@@ -85,7 +86,7 @@ class Reglages(c: Context) {
         get() = Teinte.entries.find { it.name == p.getString("teinte", null) } ?: Teinte.BORDEAUX
         set(v) = p.edit().putString("teinte", v.name).apply()
 
-    operator fun get(t: Entree) = p.getBoolean("entree_" + t.name, true)
+    operator fun get(t: Entree) = p.getBoolean("entree_" + t.name, t.normale)
     operator fun set(t: Entree, v: Boolean) = p.edit().putBoolean("entree_" + t.name, v).apply()
 
     operator fun get(t: Taille) = p.getInt(t.cle, t.normale).let { v -> if (v in t.valeurs) v else t.normale }

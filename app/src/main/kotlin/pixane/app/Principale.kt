@@ -1,8 +1,11 @@
 package pixane.app
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +23,11 @@ import androidx.lifecycle.AndroidViewModel
 /** Garde la photo en cours quand l'écran tourne ou change de thème. */
 class Garde(a: Application) : AndroidViewModel(a) { val etat = Etat(a) }
 
+/** L'écran garde son sens, même si la tablette tourne ; sinon il suit la tablette, comme Android le permet. */
+fun Activity.tenirEcran(oui: Boolean) { requestedOrientation = if (oui) ActivityInfo.SCREEN_ORIENTATION_LOCKED else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+
+tailrec fun Context.activite(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activite()
+
 class Principale : ComponentActivity() {
     private val garde: Garde by viewModels()
 
@@ -32,6 +40,7 @@ class Principale : ComponentActivity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         enableEdgeToEdge()
+        if (Reglages(this)[Reglages.Entree.ECRAN]) tenirEcran(true)
         setContent { Theme { Essais { Ecran(garde.etat) } } }
         if (s == null) recevoir(intent)
     }

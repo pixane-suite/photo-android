@@ -7,6 +7,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <supports-screens android:smallScreens="false" android:normalScreens="false" android:largeScreens="true" android:xlargeScreens="true" android:requiresSmallestWidthDp="600" />
     <application android:label="@string/app" android:icon="@mipmap/icone" android:largeHeap="true" android:allowBackup="false" android:supportsRtl="true" android:theme="@style/Pixane" android:networkSecurityConfig="@xml/reseau">
+        <!-- sans cela, Android 16 ignore « Bloquer la rotation de l'écran » sur une tablette -->
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity android:name=".Principale" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|density">
             <intent-filter>

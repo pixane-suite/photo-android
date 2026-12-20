@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pixane.coeur.courbePar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -25,7 +26,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 enum class Forme(val nom: Int, val fermee: Boolean) {
-    LIGNE(R.string.f_ligne, false), FLECHE(R.string.f_fleche, false), RECTANGLE(R.string.f_rectangle, true), ELLIPSE(R.string.f_ellipse, true), TRIANGLE(R.string.f_triangle, true),
+    LIGNE(R.string.f_ligne, false), COURBE(R.string.f_courbe, false), FLECHE(R.string.f_fleche, false), RECTANGLE(R.string.f_rectangle, true), ELLIPSE(R.string.f_ellipse, true), TRIANGLE(R.string.f_triangle, true),
 }
 
 /** Les points de la forme, du toucher (x0, y0) au relâcher (x1, y1). regulier : carré, rond, ou ligne tous les 15 degrés. */
@@ -40,7 +41,7 @@ fun Forme.points(x0: Float, y0: Float, x1: Float, y1: Float, regulier: Boolean):
         }
     }
     return when (this) {
-        Forme.LIGNE -> listOf(x0 to y0, x to y)
+        Forme.LIGNE, Forme.COURBE -> listOf(x0 to y0, x to y) // la courbe commence droite, puis on la tire
         Forme.FLECHE -> {
             val a = atan2(y - y0, x - x0); val l = hypot(x - x0, y - y0) * 0.22f
             fun bord(d: Float) = (x - l * cos(a + d)) to (y - l * sin(a + d))
@@ -50,6 +51,14 @@ fun Forme.points(x0: Float, y0: Float, x1: Float, y1: Float, regulier: Boolean):
         Forme.TRIANGLE -> listOf((x0 + x) / 2 to y0, x to y, x0 to y, (x0 + x) / 2 to y0)
         Forme.ELLIPSE -> (0..96).map { val t = it * 2 * PI.toFloat() / 96; (x0 + x) / 2 + (x - x0) / 2 * cos(t) to (y0 + y) / 2 + (y - y0) / 2 * sin(t) }
     }
+}
+
+/** Une courbe pas encore posée : départ, point au tiers, point aux deux tiers, arrivée (x, y), en points de la page. */
+data class Courbe(val p: List<Float>) {
+    constructor(a: Pair<Float, Float>, z: Pair<Float, Float>) : this((0..3).flatMap { listOf(a.first + (z.first - a.first) * it / 3, a.second + (z.second - a.second) * it / 3) })
+    fun points() = courbePar(p, 160)
+    /** n : le point tiré, 0 à 3 ; 4 : toute la courbe. */
+    fun tirer(n: Int, x: Float, y: Float) = Courbe(p.mapIndexed { i, v -> if (n == 4 || i / 2 == n) v + (if (i % 2 == 0) x else y) else v })
 }
 
 enum class Symetrie(val nom: Int) {
@@ -120,12 +129,16 @@ fun OptionsOutil(e: Etat) {
             Curseur(d.tolerance.toFloat(), { d.tolerance = it.roundToInt() }, valueRange = 0f..160f)
         }
         Outil.FORME -> {
-            for (r in Forme.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (f in r) Pastille(stringResource(f.nom), d.forme == f) { d.forme = f } }
+            for (r in Forme.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (f in r) Pastille(stringResource(f.nom), d.forme == f) { e.poserCourbe(); d.forme = f } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pastille(stringResource(R.string.regulier), d.regulier) { d.regulier = !d.regulier }
                 Pastille(stringResource(R.string.pleine), d.pleine && d.forme.fermee, d.forme.fermee) { d.pleine = !d.pleine }
             }
-            Text(stringResource(R.string.aide_forme), fontSize = 13.sp, color = k.discret)
+            if (e.courbe != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pastille(stringResource(R.string.poser_ici), true) { e.poserCourbe() }
+                Pastille(stringResource(R.string.supprimer), false) { e.courbe = null }
+            }
+            Text(stringResource(if (e.courbe != null) R.string.aide_courbe_tirer else if (d.forme == Forme.COURBE) R.string.aide_courbe else R.string.aide_forme), fontSize = 13.sp, color = k.discret)
         }
         Outil.ESTOMPE -> Text(stringResource(R.string.aide_estompe), fontSize = 14.sp)
         Outil.SELECTION -> {

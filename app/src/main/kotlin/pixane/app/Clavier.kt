@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -119,10 +120,11 @@ fun Entrees(r: Reglages) {
     var liste by remember { mutableStateOf(false) }
     if (liste) FenetreRaccourcis { liste = false }
     Text(stringResource(R.string.entrees), fontWeight = FontWeight.Medium)
+    val contexte = LocalContext.current
     for (t in Reglages.Entree.entries) {
         var oui by remember { mutableStateOf(r[t]) }
         Row(
-            Modifier.fillMaxWidth().toggleable(oui, role = Role.Switch) { oui = it; r[t] = it }.heightIn(min = 48.dp),
+            Modifier.fillMaxWidth().toggleable(oui, role = Role.Switch) { oui = it; r[t] = it; if (t == Reglages.Entree.ECRAN) contexte.activite()?.tenirEcran(it) }.heightIn(min = 48.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

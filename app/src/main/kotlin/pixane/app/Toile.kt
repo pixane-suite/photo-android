@@ -11,15 +11,18 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.View
+import pixane.coeur.Mesure
 import pixane.coeur.Point
 import pixane.coeur.Pinceau
 import pixane.coeur.Retouche
 import pixane.coeur.Trait
+import pixane.coeur.redresser
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -101,6 +104,13 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private var feuille: Dessin? = null // là où le trait en cours se dessine
     private var prend = false // pipette en cours
     private var graine = 0
+    private val suivi = ArrayList<Mesure>() // le trait en cours, pour le remettre au propre
+    private var suit = false
+    private var remis = false // déjà fait : le reste du geste ne compte plus
+    private var immobX = 0f
+    private var immobY = 0f
+    private val tenu = Runnable { remettreAuPropre() }
+    private val encre = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val plein = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tour = Path()
     private val points = ArrayList<FloatArray>()
@@ -191,6 +201,12 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             val ici = if (e.voile != null) versPhoto(px, py) else if (vu != null) versPhoto(vu[0], vu[1]) else null
             val s = if (d != null && ici != null) floatArrayOf(ici[0] + d[0], ici[1] + d[1]) else e.source
             if (s != null) ecran(s[0], s[1]).let { c.drawCircle(it[0], it[1], 12 * dp, rond); c.drawLine(it[0] - 18 * dp, it[1], it[0] + 18 * dp, it[1], rond); c.drawLine(it[0], it[1] - 18 * dp, it[0], it[1] + 18 * dp, rond) }
+        }
+        e.courbe?.takeIf { !voirAvant }?.let { k ->
+            encre.color = e.crayons.couleur or (0xFF shl 24); encre.alpha = (e.crayons.opacite(false) * 255).toInt()
+            encre.strokeWidth = max(2 * dp, e.crayons.points(e.dessin, false) * zoom)
+            c.drawPath(Path().apply { k.points().forEachIndexed { i, (x, y) -> val q = ecran(x, y); if (i == 0) moveTo(q[0], q[1]) else lineTo(q[0], q[1]) } }, encre)
+            for (n in 0..3) { val q = ecran(k.p[2 * n], k.p[2 * n + 1]); val r = if (n == 0 || n == 3) 8 * dp else 11 * dp; c.drawCircle(q[0], q[1], r, plein2); plein.color = accent; c.drawCircle(q[0], q[1], r - 4 * dp, plein) }
         }
         e.texteMis?.let {
             val r = it.place()
@@ -400,7 +416,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         val ax = fx; val ay = fy; val ae = ecart; val an = nb; val ad = direction
         centre(ev, -1)
         var a = angle
-        if (an == nb && nb >= 2 && e.onglet == Onglet.DESSIN) {
+        if (an == nb && nb >= 2 && e.onglet == Onglet.DESSIN && !reglages[Reglages.Entree.PAGE]) {
             var d = direction - ad
             d -= 360 * round(d / 360)
             val avant = abs(tourne) > 10 // zoomer ne doit pas faire tourner un peu la page
@@ -445,7 +461,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             Outil.DESSIN, Outil.ESTOMPE -> {
                 val efface = e.crayons.gomme || t == MotionEvent.TOOL_TYPE_ERASER || bouton
                 if (e.crayons.pipette) prend = true
-                else { feuille = e.dessin; crayon = e.crayons.trait(e.dessin, efface, ++graine, e.calques[e.actif].verrou); e.enTrait = true }
+                else { suit = e.outil == Outil.DESSIN && !efface && e.crayons.redresser; remis = false; suivi.clear(); immobX = -1e6f; feuille = e.dessin; crayon = e.crayons.trait(e.dessin, efface, ++graine, e.calques[e.actif].verrou); e.enTrait = true }
                 dessiner(ev, i)
                 crayon?.rafraichir()
             }
@@ -473,6 +489,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 }
             }
             Outil.ENTOURER -> { tour.reset(); tour.moveTo(px, py); points.clear(); points.add(versPhoto(px, py)) }
+            Outil.FORME -> prise = e.courbe?.let { k -> // un point, toute la courbe, ou à côté
+                val (n, d) = (0..3).map { i -> val q = ecran(k.p[2 * i], k.p[2 * i + 1]); i to hypot(q[0] - px, q[1] - py) }.minBy { it.second }
+                if (d < 28 * dp) n else if (k.points().any { (x, y) -> val q = ecran(x, y); hypot(q[0] - px, q[1] - py) < 20 * dp }) 4 else 5
+            } ?: 5
             else -> {}
         }
         invalidate()
@@ -486,13 +506,34 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         px = x; py = y
         val p = versPhoto(x, y)
         val s = crayon
+        if (s != null && remis) return
         if (s != null) {
             // tenu normalement (moins de 35° de la verticale) : droit ; presque couché (75°) : à plat
             val incline = if (stylet(t)) ((penche * 180 / PI.toFloat() - 35) / 40).coerceIn(0f, 1f) else 0f
-            s.point(p[0], p[1], if (stylet(t)) e.crayons.pression(pression) else 0.6f, incline, sens - (90 + angle) * PI.toFloat() / 180)
+            val m = Mesure(p[0], p[1], if (stylet(t)) e.crayons.pression(pression) else 0.6f, incline, sens - (90 + angle) * PI.toFloat() / 180)
+            s.point(m.x, m.y, m.pression, m.inclinaison, m.azimut)
+            if (suit) {
+                suivi.add(m)
+                if (hypot(x - immobX, y - immobY) > 4 * dp) { immobX = x; immobY = y; removeCallbacks(tenu); postDelayed(tenu, 600) }
+            }
         } else if (p[0] >= 0 && p[1] >= 0 && p[0] < e.dessin.l && p[1] < e.dessin.h) {
             e.crayons.couleur = e.couleurA(p[0].toInt(), p[1].toInt())
         }
+    }
+
+    /** La pointe est restée immobile à la fin du trait : droit s'il l'était presque, sinon une courbe lisse. */
+    private fun remettreAuPropre() {
+        val s = crayon ?: return
+        if (!suit || remis || e.outil != Outil.DESSIN) return
+        val propre = redresser(suivi, 40 * dp / zoom) ?: return
+        s.renoncer()
+        remis = true
+        crayon = e.crayons.trait(feuille!!, false, graine, e.calques[e.actif].verrou, droit = true).also { n ->
+            for (m in propre) n.point(m.x, m.y, m.pression, m.inclinaison, m.azimut)
+            n.rafraichir()
+        }
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        invalidate()
     }
 
     private fun suivre(x: Float, y: Float, pression: Float, t: Int) {
@@ -511,7 +552,10 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 Canvas(k).drawLine(a[0] * q, a[1] * q, b[0] * q + 0.01f, b[1] * q, peint)
             }
             Outil.ENTOURER -> { tour.lineTo(x, y); points.add(versPhoto(x, y)) }
-            Outil.FORME -> if (bouge) {
+            Outil.FORME -> if (prise < 5) {
+                val a = versPhoto(px, py); val b = versPhoto(x, y)
+                e.courbe = e.courbe?.tirer(prise, b[0] - a[0], b[1] - a[1])
+            } else if (bouge) {
                 tour.reset()
                 forme(x, y).forEachIndexed { i, (a, b) -> val q = ecran(a, b); if (i == 0) tour.moveTo(q[0], q[1]) else tour.lineTo(q[0], q[1]) }
             }
@@ -551,6 +595,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     private fun lacher(bon: Boolean) {
         actif = -1
+        removeCallbacks(tenu); suit = false
         val s = crayon
         if (s != null || prend) { // même si l'on a changé d'outil entre-temps
             crayon = null
@@ -588,7 +633,15 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                 val p = versPhoto(departX, departY)
                 if (p[0] >= 0 && p[1] >= 0 && p[0] < b.width && p[1] < b.height) e.remplirIci(p[0].toInt(), p[1].toInt())
             }
-            Outil.FORME -> { tour.reset(); if (bon && bouge) e.tracerForme(forme(px, py)) }
+            Outil.FORME -> {
+                tour.reset()
+                if (prise == 5 && bon) {
+                    e.poserCourbe() // à côté : celle d'avant est finie
+                    if (bouge && e.crayons.forme == Forme.COURBE) { if (e.courbe == null && e.occupe == null) forme(px, py).let { e.courbe = Courbe(it.first(), it.last()) } }
+                    else if (bouge) e.tracerForme(forme(px, py))
+                }
+                prise = 0
+            }
             Outil.SELECTION -> {
                 tour.reset()
                 if (e.flottant == null) { if (bon && bouge) e.couper(points) } else if (prise == 4 && bon && !bouge) e.poserFlottant()

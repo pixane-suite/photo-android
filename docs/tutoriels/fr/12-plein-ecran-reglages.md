@@ -16,7 +16,7 @@
 
 ## Les réglages
 
-- En haut à droite, le bouton **A** avec une flèche.
+- En haut à droite, la **roue dentée**.
 
 ![Les réglages](images/12-2.webp)
 
@@ -25,6 +25,8 @@
 - **Main qui dessine** (**3**) : pour un gaucher, les outils passent de l'autre côté.
 - **Façons de travailler** (**4**) : doigt, souris, pavé tactile, clavier et gestes s'allument ou s'éteignent un par un. Le
   stylet marche toujours.
+- **Bloquer la rotation de la page** : deux doigts ne la tournent plus. **Bloquer la rotation de l'écran** : l'image reste dans
+  le même sens quand on tourne la tablette.
 
 Avec un clavier, **Raccourcis…** donne la liste : **B** dessiner, **E** gomme, **I** pipette, **Ctrl + Z** annuler…
 

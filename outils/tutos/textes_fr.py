@@ -186,7 +186,7 @@ aussi. **Durée :** 10 minutes.
 ## Étape 1 : choisir un crayon
 
 - Ouvrir une page blanche ou une photo, puis l'onglet **Dessin**. L'outil **Dessiner** (**1**) est choisi.
-- Toucher un des 11 crayons (**2**) et régler sa **Taille** (**3**).
+- Toucher une des 14 familles de crayons (**2**) et régler sa **Taille** (**3**).
 
 ![Les crayons](images/08-1.webp)
 
@@ -201,7 +201,8 @@ aussi. **Durée :** 10 minutes.
 
 - **Appuyer** plus ou moins fort change le trait ; **pencher** le stylet élargit le crayon et le fusain.
 - Dès que le stylet sert, la main peut se poser sur l'écran : elle ne dessine pas.
-- **Gomme** (**4**), le bouton du stylet ou sa gomme effacent.
+- **Gomme** (**4**), le bouton du stylet ou sa gomme effacent. Avec une **Opacité** sous 100 %, elle frotte comme une vraie
+  gomme : chaque passage enlève un peu plus, sans lever le stylet, et appuyer enlève plus vite.
 - **Deux doigts** déplacent, zooment et tournent la page. Un toucher bref à deux doigts annule, à trois doigts rétablit.
 
 ## Étape 3 : les couleurs
@@ -212,10 +213,25 @@ aussi. **Durée :** 10 minutes.
 
 ![Les couleurs et la pipette](images/08-2.webp)
 
+## Choisir un modèle
+
+Chaque famille a ses modèles : 20 crayons (du 4H très sec au 8B très gras, hachures, ombrage…), 22 stylos (bille, gel, pointillé,
+néon…), et 103 autres, soit 145 en tout.
+
+![Les modèles d'une famille](images/08-3.webp)
+
+Tous les traits d'un coup d'œil : [la planche des 145 crayons](../../images/crayons-fr.webp).
+
+- Toucher une famille (**1**) : ses modèles s'ouvrent dessous. La retoucher, ou toucher **Modèles** (**2**), les range.
+- Toucher un modèle (**3**) pour le prendre. Chacun garde sa taille et son opacité, et la famille se souvient du dernier pris.
+- La **Taille** descend jusqu'à 0,1 : sous 1, le trait devient de plus en plus léger.
+
 ## Régler un crayon à sa main
 
 - Tout en bas : **Trait plus stable** lisse les tremblements.
-- **Régler ce crayon…** change la pression, le grain et le bord ; **Garder comme mon crayon** l'ajoute à la liste.
+- **Tenir pour redresser** : à la fin d'un trait, garder la pointe immobile un instant. Un trait presque droit devient droit,
+  une courbe devient lisse. Se coupe au même endroit.
+- **Régler ce crayon…** change la pression, le grain et le bord ; **Garder comme mon crayon** l'ajoute à sa famille.
 
 ---
 
@@ -253,7 +269,7 @@ Un **calque** est une feuille transparente posée sur l'image. On dessine sur ce
 
 ## Des formes, puis de la couleur
 
-- Outil **Formes** (**1**), puis choisir ligne, flèche, rectangle (**2**), ovale ou triangle.
+- Outil **Formes** (**1**), puis choisir ligne, courbe, flèche, rectangle (**2**), ovale ou triangle.
 - Glisser d'un coin à l'autre. Le trait est celui du crayon choisi.
 - **Régulière** (**3**) donne un vrai carré ou un vrai rond ; **Pleine** remplit la forme.
 - Outil **Remplir** (**4**) : choisir une couleur, puis toucher l'intérieur d'une zone fermée.
@@ -261,6 +277,15 @@ Un **calque** est une feuille transparente posée sur l'image. On dessine sur ce
 ![Une maison faite avec les formes](images/10-1.webp)
 
 Si la couleur déborde, il reste un trou dans le trait : le fermer, ou baisser la **Tolérance**.
+
+## Lignes droites et courbes
+
+- **Ligne** : glisser d'un bout à l'autre. Avec **Régulière**, elle se cale tous les 15 degrés (horizontale, verticale…).
+- **Courbe** (**1**) : glisser du début à la fin, puis tirer les points blancs (**2**) pour plier la ligne. Tirer la ligne
+  elle-même la déplace.
+- Toucher à côté, ou **Poser** (**3**) : la courbe est peinte avec le crayon choisi. **Annuler** y renonce.
+
+![Une courbe à tirer](images/10-3.webp)
 
 ## La symétrie
 
@@ -308,7 +333,7 @@ logo, un modèle à suivre…
 
 ## Les réglages
 
-- En haut à droite, le bouton **A** avec une flèche.
+- En haut à droite, la **roue dentée**.
 
 ![Les réglages](images/12-2.webp)
 
@@ -317,6 +342,8 @@ logo, un modèle à suivre…
 - **Main qui dessine** (**3**) : pour un gaucher, les outils passent de l'autre côté.
 - **Façons de travailler** (**4**) : doigt, souris, pavé tactile, clavier et gestes s'allument ou s'éteignent un par un. Le
   stylet marche toujours.
+- **Bloquer la rotation de la page** : deux doigts ne la tournent plus. **Bloquer la rotation de l'écran** : l'image reste dans
+  le même sens quand on tourne la tablette.
 
 Avec un clavier, **Raccourcis…** donne la liste : **B** dessiner, **E** gomme, **I** pipette, **Ctrl + Z** annuler…
 """),
