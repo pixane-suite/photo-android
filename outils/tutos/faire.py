@@ -63,6 +63,12 @@ def t05():
     sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}"); time.sleep(1)
     sh("input text 'Grand%sPrix'"); time.sleep(1)
     t.capture("05-1", [("=Grand Prix", 0), "^taille", "poser"])
+    # avec sa propre police : Download/Lobster.ttf (licence OFL) sur la tablette simulée
+    t.toucher("ajouter_police"); time.sleep(2)
+    if not any(x == "Lobster.ttf" for x, _ in t.elements()):
+        t.toucher("=Show roots"); x0, y0, x1, y1 = t.ou("^Download"); sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}"); time.sleep(1.5)
+    t.toucher("=Lobster.ttf"); time.sleep(2)
+    t.capture("05-2", ["=Lobster Regular", "ajouter_police"])
 
 
 def t06():

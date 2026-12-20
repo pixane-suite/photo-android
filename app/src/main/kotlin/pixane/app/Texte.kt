@@ -5,19 +5,28 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -27,17 +36,15 @@ import kotlin.math.sin
 
 /** Un texte posé sur la photo, encore modifiable ; mesures en points de la photo, (x, y) = son centre. */
 data class TexteMis(
-    val texte: String, val x: Float, val y: Float, val taille: Float, val couleur: Int = Color.WHITE, val police: Int = 0,
+    val texte: String, val x: Float, val y: Float, val taille: Float, val couleur: Int = Color.WHITE, val police: String = "sans-serif",
     val gras: Boolean = true, val italique: Boolean = false, val ombre: Boolean = true, val angle: Float = 0f,
 )
 
-/** Polices présentes sur toutes les tablettes Android : rien à livrer. */
-val POLICES = listOf("Sans" to "sans-serif", "Serif" to "serif", "Condensed" to "sans-serif-condensed", "Mono" to "monospace", "Casual" to "casual", "Cursive" to "cursive")
 private val ENCRES = listOf(Color.WHITE, Color.BLACK, 0xFFFFD27A.toInt(), 0xFFFF8A3D.toInt(), 0xFFE8366F.toInt(), 0xFF4F7CFF.toInt(), 0xFF2ECC71.toInt())
 
 private fun pinceau(t: TexteMis) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
     val style = (if (t.gras) Typeface.BOLD else 0) or (if (t.italique) Typeface.ITALIC else 0)
-    typeface = Typeface.create(POLICES[t.police].second, style)
+    typeface = Typeface.create(Polices.trouver(t.police).base, style)
     textSize = t.taille
     textAlign = Paint.Align.CENTER
     color = t.couleur
@@ -69,15 +76,52 @@ fun TexteMis.dessiner(c: Canvas) {
     c.restore()
 }
 
+/** Les polices, chacune écrite avec elle-même. Appui long sur une police ajoutée : la retirer. */
+@Composable
+private fun ChoixPolice(e: Etat, t: TexteMis) {
+    val c = LocalContext.current
+    var aRetirer by remember { mutableStateOf<Police?>(null) }
+    val choisir = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { e.choisitPolice = false; if (it.isNotEmpty()) e.ajouterPolices(it) }
+    LaunchedEffect(Unit) { Polices.charger(c) }
+    val toutes = Polices.systeme + Polices.ajoutees
+    val liste = rememberLazyListState()
+    LaunchedEffect(t.police, toutes.size) { // la police choisie reste en vue
+        val i = toutes.indexOfFirst { it.cle == t.police }
+        if (i >= 0 && liste.layoutInfo.visibleItemsInfo.none { it.index == i }) liste.animateScrollToItem(i)
+    }
+    LazyRow(state = liste, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(toutes, { it.cle }) { p ->
+            // une police ajoutée a souvent un seul dessin : pas de gras calculé sans l'avoir demandé
+            Pastille(p.nom, t.police == p.cle, police = remember(p) { FontFamily(p.base) }, long = p.fichier?.let { { aRetirer = p } }) {
+                e.texteMis = if (p.fichier != null && t.police != p.cle) t.copy(police = p.cle, gras = false, italique = false) else t.copy(police = p.cle)
+            }
+        }
+    }
+    Pastille(stringResource(R.string.ajouter_police), false) {
+        // « */* » : beaucoup de tablettes ne reconnaissent pas le genre des fichiers de police
+        e.choisitPolice = runCatching { choisir.launch(arrayOf("*/*")) }.isSuccess
+    }
+    if ((t.gras || t.italique) && Polices.trouver(t.police).fichier != null)
+        Text(stringResource(R.string.police_calculee), fontSize = 13.sp, color = LocalCouleurs.current.discret)
+    aRetirer?.let { p ->
+        val fermer = { aRetirer = null }
+        AlertDialog(
+            fermer,
+            { TextButton({ e.retirerPolice(p); fermer() }) { Text(stringResource(R.string.retirer)) } },
+            dismissButton = { TextButton(fermer) { Text(stringResource(R.string.fermer)) } },
+            title = { Text(stringResource(R.string.retirer_police, p.nom)) },
+            text = { Text(stringResource(R.string.retirer_police_detail)) },
+        )
+    }
+}
+
 @Composable
 fun PanneauTexte(e: Etat) {
     val k = LocalCouleurs.current
     val t = e.texteMis ?: return
     val photo = e.photo ?: return
     OutlinedTextField(t.texte, { e.texteMis = t.copy(texte = it) }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.votre_texte)) })
-    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-        POLICES.forEachIndexed { i, (nom, _) -> Pastille(nom, t.police == i) { e.texteMis = t.copy(police = i) } }
-    }
+    ChoixPolice(e, t)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pastille(stringResource(R.string.gras), t.gras) { e.texteMis = t.copy(gras = !t.gras) }
         Pastille(stringResource(R.string.italique), t.italique) { e.texteMis = t.copy(italique = !t.italique) }

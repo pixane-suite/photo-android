@@ -15,6 +15,13 @@
     <string name="texte_titre">TEXT</string>
     <string name="aide_texte">Touch the photo where the text goes, then write. Drag to move it.</string>
     <string name="votre_texte">Your text</string>
+    <string name="ajouter_police">Add a font…</string>
+    <string name="lecture_polices">Reading the fonts…</string>
+    <string name="polices_ajoutees">Fonts ready: %1$d.</string>
+    <string name="polices_refusees">Files that are not a TrueType or OpenType font: %1$d.</string>
+    <string name="police_calculee">Bold and italic are calculated. For the real ones, add the “Bold” or “Italic” file of this font.</string>
+    <string name="retirer_police">Remove “%1$s”?</string>
+    <string name="retirer_police_detail">It leaves Pixane Photo only. Texts already put on a photo do not change.</string>
     <string name="gras">Bold</string>
     <string name="italique">Italic</string>
     <string name="ombre">Shadow</string>

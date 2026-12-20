@@ -143,7 +143,7 @@ The name of a button appears when you hold it, or when the mouse passes over it.
 - **Light**: Auto, brightness, contrast, highlights, shadows, warmth, tint, saturation, sharpness, dark corners.
 - **Filters**: nine styles, including sepia and two black and whites, with an adjustable strength.
 - **Retouch**: Clone, Blur, Sharpen, Lighten, Darken, with a brush.
-- **Text**: font, bold, italic, shadow, colour, size, angle; can be changed until it is put on the photo.
+- **Text**: font, bold, italic, shadow, colour, size, angle; can be changed until it is put on the photo; **your own fonts**: **Add a font…** (.ttf, .otf, .ttc or .zip files), long press to remove one.
 
 ### Drawing tab
 

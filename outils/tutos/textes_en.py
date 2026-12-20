@@ -121,6 +121,16 @@ under a lamp: lower the warmth.
 ![Text on the photo](images/05-1.webp)
 
 > Until it is placed, the text can be changed. Once placed, it is part of the photo: **Undo** removes it.
+
+**With your own font**
+
+- Download a font: a `.ttf`, `.otf` or `.zip` file.
+- Touch **Add a font…** (**2**), then choose one or more files.
+- The font is used at once and stays in the list (**1**). Long press its name to remove it.
+
+![An added font](images/05-2.webp)
+
+> Some fonts are free for personal use only: check their licence.
 """),
 ("06-erase-object", "Erase an object with AI", """
 **Goal:** make an object or a person disappear; the AI rebuilds the background. **Time:** 2 minutes, computing included.

@@ -122,6 +122,16 @@ photo jaune, prise sous une lampe : baisser **Chaleur**.
 ![Un texte sur la photo](images/05-1.webp)
 
 > Tant qu'il n'est pas posé, le texte se modifie. Une fois posé, il fait partie de la photo : **Annuler** l'enlève.
+
+**Avec votre propre police**
+
+- Télécharger une police : un fichier `.ttf`, `.otf` ou `.zip`.
+- Toucher **Ajouter une police…** (**2**), puis choisir un ou plusieurs fichiers.
+- La police sert tout de suite et reste dans la liste (**1**). Appui long sur son nom pour la retirer.
+
+![Une police ajoutée](images/05-2.webp)
+
+> Certaines polices sont gratuites seulement pour un usage personnel : regarder leur licence.
 """),
 ("06-effacer-objet", "Effacer un objet avec l'IA", """
 **But :** faire disparaître un objet ou une personne ; l'IA refait le fond. **Durée :** 2 minutes, calcul compris.

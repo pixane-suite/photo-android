@@ -433,6 +433,30 @@ class Etat(private val c: Context) {
         texte(R.string.enregistree)
     }
 
+    /** Copie des polices dans l'application ; la première sert tout de suite. Pas « lancer » : le texte en cours serait posé. */
+    fun ajouterPolices(l: List<Uri>) {
+        message = texte(R.string.lecture_polices)
+        calcul.execute {
+            val a = Polices.lire(c, l)
+            ecran.post {
+                Polices.montrer(a.polices)
+                a.polices.firstOrNull()?.let { p -> texteMis = texteMis?.copy(police = p.cle, gras = false, italique = false) }
+                message = listOfNotNull(
+                    if (a.polices.isEmpty()) null else texte(R.string.polices_ajoutees, a.polices.size),
+                    if (a.refuses == 0) null else texte(R.string.polices_refusees, a.refuses),
+                ).joinToString(" ")
+                echec = a.polices.isEmpty()
+                version++
+            }
+        }
+    }
+
+    fun retirerPolice(p: Police) {
+        Polices.retirer(p)
+        texteMis?.let { if (it.police == p.cle) texteMis = it.copy(police = Polices.systeme[0].cle) }
+        version++
+    }
+
     /** Dessine le texte en cours par-dessus la photo, avec le dessin (un pas d'Annuler). */
     fun poserTexte() {
         poserFlottant()
@@ -604,7 +628,8 @@ class Etat(private val c: Context) {
     fun valider() { if (!reglage.neutre) lancer(R.string.applique) { null } }
 
     /** L'application passe derrière une autre. */
-    fun partir() { poserTexte(); if (reglage.neutre) sauver() else lancer(R.string.applique) { surEcran { sauverIci() }; null } }
+    var choisitPolice = false // le choix des fichiers est devant : le texte en cours attend, il n'est pas posé
+    fun partir() { if (choisitPolice) { sauver(); return }; poserTexte(); if (reglage.neutre) sauver() else lancer(R.string.applique) { surEcran { sauverIci() }; null } }
 
     private val vues = Executors.newSingleThreadExecutor { Thread(it, "apercu") }
     private var vueEnCours = false

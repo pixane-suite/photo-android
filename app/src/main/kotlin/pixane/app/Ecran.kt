@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -43,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -145,13 +147,13 @@ private fun Action(t: Pair<String, String>, titre: String, aide: String, actif: 
 }
 
 @Composable
-fun Pastille(t: String, choisi: Boolean, actif: Boolean = true, f: () -> Unit) {
+fun Pastille(t: String, choisi: Boolean, actif: Boolean = true, police: FontFamily? = null, long: (() -> Unit)? = null, f: () -> Unit) {
     val k = LocalCouleurs.current
     Box(
         Modifier.alpha(if (actif) 1f else 0.4f).clip(RoundedCornerShape(22.dp)).background(if (choisi) k.accent else k.pastille)
-            .clickable(enabled = actif, onClick = f).heightIn(min = 44.dp).padding(horizontal = 16.dp),
+            .combinedClickable(enabled = actif, onLongClick = long, onClick = f).heightIn(min = 44.dp).padding(horizontal = 16.dp),
         Alignment.Center,
-    ) { Text(t, color = if (choisi) k.accentTexte else k.texte, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
+    ) { Text(t, color = if (choisi) k.accentTexte else k.texte, fontWeight = if (police == null) FontWeight.Medium else FontWeight.Normal, fontSize = if (police == null) 14.sp else 16.sp, fontFamily = police, maxLines = 1) }
 }
 
 @Composable
@@ -234,7 +236,7 @@ private fun Accueil(e: Etat, ouvrir: () -> Unit, page: (Int, Int) -> Unit) = Box
             Text(stringResource(R.string.accueil), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(stringResource(R.string.accueil_aide), color = LocalCouleurs.current.discret, textAlign = TextAlign.Center)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, ouvrir)
+                Pastille(stringResource(R.string.ouvrir), true, e.occupe == null, f = ouvrir)
                 Box {
                     var menu by remember { mutableStateOf(false) }
                     Pastille(stringResource(R.string.page_blanche), false, e.occupe == null) { menu = true }

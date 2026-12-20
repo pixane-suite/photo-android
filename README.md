@@ -145,7 +145,7 @@ Le nom d'un bouton s'affiche en gardant le doigt dessus, ou en passant la souris
 - **Lumière** : Auto, luminosité, contraste, parties claires, ombres, chaleur, teinte, saturation, netteté, coins sombres.
 - **Filtres** : Éclat, Doux, Chaud, Froid, Film, Ancien, Sépia, Noir et blanc, N & B fort, avec une force réglable.
 - **Retouche** : Tampon, Flou, Netteté, Éclaircir, Assombrir, au pinceau.
-- **Texte** : police, gras, italique, ombre, couleur, taille, angle ; modifiable tant qu'il n'est pas posé.
+- **Texte** : police, gras, italique, ombre, couleur, taille, angle ; modifiable tant qu'il n'est pas posé ; **vos polices** : **Ajouter une police…** (fichiers .ttf, .otf, .ttc ou .zip), appui long pour en retirer une.
 
 ### Onglet Dessin
 

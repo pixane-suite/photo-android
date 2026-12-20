@@ -15,6 +15,13 @@
     <string name="texte_titre">TEXTE</string>
     <string name="aide_texte">Touchez la photo là où va le texte, puis écrivez. Glissez pour le déplacer.</string>
     <string name="votre_texte">Votre texte</string>
+    <string name="ajouter_police">Ajouter une police…</string>
+    <string name="lecture_polices">Lecture des polices…</string>
+    <string name="polices_ajoutees">Polices prêtes : %1$d.</string>
+    <string name="polices_refusees">Fichiers qui ne sont pas une police TrueType ou OpenType : %1$d.</string>
+    <string name="police_calculee">Gras et italique calculés. Pour les vrais, ajoutez le fichier « Bold » ou « Italic » de cette police.</string>
+    <string name="retirer_police">Retirer « %1$s » ?</string>
+    <string name="retirer_police_detail">Elle quitte seulement Pixane Photo. Les textes déjà posés sur une photo ne changent pas.</string>
     <string name="gras">Gras</string>
     <string name="italique">Italique</string>
     <string name="ombre">Ombre</string>
