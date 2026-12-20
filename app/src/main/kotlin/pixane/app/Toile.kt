@@ -159,7 +159,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (!voirAvant && ((crayon != null && e.voile == null) || e.aDessin)) { // le trait en cours est déjà dans son calque
             c.save()
             c.clipRect(0, 0, b.width, b.height)
-            peindre(e.calques, c)
+            peindre(e.calquesVus(), c)
             c.restore()
         }
         val k = e.choix

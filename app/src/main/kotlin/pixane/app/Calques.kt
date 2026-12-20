@@ -97,9 +97,10 @@ fun PanneauCalques(e: Etat) {
             }
         }
     }
-    var opacite by remember(c) { mutableFloatStateOf(c.opacite) }
+    val opacite = e.opaciteVue ?: c.opacite // pendant qu'on glisse : le dessin suit tout de suite ; une seule étape pour Annuler, au lâcher
+    DisposableEffect(e.calques, i) { onDispose { e.opaciteVue = null } }
     Text("${stringResource(R.string.c_opacite)} : ${(opacite * 100).roundToInt()} %", fontSize = 14.sp)
-    Slider(opacite, { opacite = it }, valueRange = 0.05f..1f, onValueChangeFinished = { val v = opacite; e.changerCalque(i) { it.copy(opacite = v) } },
+    Slider(opacite, { if (libre) e.opaciteVue = it }, valueRange = 0.05f..1f, onValueChangeFinished = { e.garderOpacite() },
         colors = SliderDefaults.colors(thumbColor = k.accent, activeTrackColor = k.accent))
     Text(stringResource(R.string.melange), fontSize = 14.sp)
     for (deux in Melange.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

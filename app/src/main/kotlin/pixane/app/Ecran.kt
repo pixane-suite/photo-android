@@ -202,7 +202,7 @@ fun Ecran(e: Etat) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
-                    it.contentDescription = "${e.version} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.opaciteVue} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
                     it.prendreClavier()
                     it.invalidate()
                 }

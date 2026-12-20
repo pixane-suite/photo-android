@@ -69,6 +69,7 @@ class Etat(private val c: Context) {
     var choix: Bitmap? = null; private set
     var calques by mutableStateOf(listOf<Calque>()); private set // par-dessus la photo, sans jamais la changer ; le premier est le plus bas
     var actif by mutableIntStateOf(0); private set
+    var opaciteVue by mutableStateOf<Float?>(null) // opacité du calque choisi pendant que son curseur glisse
     private val rien = Dessin(1, 1)
     val dessin get() = calques.getOrNull(actif)?.dessin ?: rien // celui du calque choisi
     var aDessin by mutableStateOf(false); private set
@@ -509,6 +510,12 @@ class Etat(private val c: Context) {
         if (haut.visible) d.ajouter(haut.dessin, haut.pinceau())
         remplacer(calques.toMutableList().apply { removeAt(actif); set(actif - 1, bas.copy(dessin = d)) }, actif - 1)
     }
+    /** Le curseur d'opacité est lâché. */
+    fun garderOpacite() { val v = opaciteVue ?: return; opaciteVue = null; if (calques.getOrNull(actif)?.opacite != v) changerCalque(actif) { it.copy(opacite = v) } }
+
+    /** Les calques tels que vus à l'écran. */
+    fun calquesVus() = opaciteVue.let { v -> if (v == null) calques else calques.mapIndexed { n, c -> if (n == actif) c.copy(opacite = v) else c } }
+
     fun changerCalque(n: Int, f: (Calque) -> Calque) { if (libre()) remplacer(calques.toMutableList().apply { set(n, f(this[n])) }, actif) }
 
     fun changerPapier(v: Int) { val ici = papier; if (libre() && ici != null && v != ici) { garder(pasPapier(ici)); peindrePapier(v); change() } }
