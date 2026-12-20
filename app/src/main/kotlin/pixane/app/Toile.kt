@@ -77,7 +77,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private val peint = Paint().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.BLACK }
     private val m = Matrix()
 
-    init { e.zoomer = { f -> if (e.photo != null) zoomer(width / 2f, height / 2f, width / 2f, height / 2f, f) } }
+    // touches + et − : à l'endroit de la souris ou du stylet s'il est au-dessus, sinon au milieu
+    init { e.zoomer = { f -> if (e.photo != null) { val x = survol?.get(0) ?: (width / 2f); val y = survol?.get(1) ?: (height / 2f); zoomer(x, y, x, y, f) } } }
 
     init { isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false }
 
