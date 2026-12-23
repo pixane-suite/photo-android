@@ -91,6 +91,8 @@ After **Pixane Photo** and **Pixane Video** for Windows, I wanted the essentials
 
 I want to be 100 % honest with everyone: **I am not a programmer and I speak no language other than French**.
 
+> **"I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!"**
+
 I was helped by the artificial intelligence **Claude Code**: it worked with me throughout the project, to turn my ideas into a program and to prepare the English version, so that the app can reach as many people as possible.
 
 It is shared here as it is, gladly, with the sole aim of being useful. It is entirely free, but as you can read in the License section below, it remains protected to make sure it is never sold.

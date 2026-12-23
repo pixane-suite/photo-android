@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,6 +74,7 @@ fun FenetreAPropos(fermer: () -> Unit) {
                 Text(stringResource(R.string.ap_suite), fontWeight = FontWeight.SemiBold, color = k.texte)
                 Text(stringResource(R.string.ap_quoi), fontSize = 14.sp, color = k.texte)
                 Text(stringResource(R.string.ap_auteur), fontSize = 14.sp, color = k.texte)
+                Text(stringResource(R.string.ap_ia), fontSize = 14.sp, fontStyle = FontStyle.Italic, color = k.texte)
                 Text(stringResource(R.string.ap_vie_privee), fontSize = 14.sp, color = k.texte)
                 ImageLicence()
                 Text(stringResource(R.string.ap_composants), fontSize = 13.sp, color = k.discret)

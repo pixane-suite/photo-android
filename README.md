@@ -91,6 +91,8 @@ Après **Pixane Photo** et **Pixane Video** pour Windows, je voulais retrouver l
 
 Je tiens à être 100 % honnête avec tout le monde : **je ne suis pas programmeur et je ne parle pas d'autre langue que le français**.
 
+> **« Je ne suis pas développeur : c'est une IA qui a tapé l'essentiel du code, moi j'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »**
+
 Je me suis fait aider par l'intelligence artificielle **Claude Code** : elle m'a accompagné tout au long du projet, pour transformer mes idées en programme et pour préparer la version anglaise, afin que l'application soit accessible au plus grand nombre.
 
 Elle est partagée ici telle quelle, de bon cœur, dans le seul but d'être utile. Elle est entièrement gratuite, mais comme vous pourrez le lire dans la section Licence ci-dessous, elle reste protégée pour garantir qu'elle ne soit jamais commercialisée.
