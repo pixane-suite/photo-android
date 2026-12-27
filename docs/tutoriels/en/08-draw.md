@@ -25,7 +25,7 @@
 - As soon as the pen is used, your hand can rest on the screen: it does not draw.
 - The **Eraser** (**4**), the button of the pen or its own eraser rub out. With an **Opacity** below 100%, it rubs like a real
   eraser: each pass removes a little more, without lifting the pen, and pressing removes faster.
-- **Two fingers** move, zoom and turn the page. A short two-finger tap undoes, a three-finger tap redoes.
+- A **resting hand** does nothing once the pen has been used. **Two fingers** apart move, zoom and turn the page. A short two-finger tap undoes, a three-finger tap redoes.
 
 ## Step 3: colours
 

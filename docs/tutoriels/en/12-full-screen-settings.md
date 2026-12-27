@@ -24,6 +24,7 @@
 - The whole interface (**2**), the text and the icons: larger or smaller.
 - Drawing hand (**3**): for left-handed people, the tools move to the other side.
 - Ways of working (**4**): finger, mouse, touchpad, keyboard and gestures can each be turned on or off. The pen always works.
+- **Lock the image while drawing**: only the **Hand** tool moves it.
 - **Lock page rotation**: two fingers no longer turn it. **Lock screen rotation**: the picture stays the same way up when the
   tablet is turned.
 

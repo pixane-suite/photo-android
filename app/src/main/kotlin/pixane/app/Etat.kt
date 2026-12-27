@@ -74,7 +74,11 @@ class Etat(private val c: Context) {
     val dessin get() = calques.getOrNull(actif)?.dessin ?: rien // celui du calque choisi
     var aDessin by mutableStateOf(false); private set
     var papier by mutableStateOf<Int?>(null); private set // couleur de la page ; null : une photo
-    private var marquePhoto = 0 // change avec les points de la photo
+    var marquePhoto = 0; private set // change avec les points de la photo
+    var photoVue by mutableStateOf(true); private set // l'œil de la photo, dans la liste des calques ; cachée : une feuille blanche
+    var cible by mutableStateOf<Int?>(null); private set // calque (son numéro) dont on supprime le fond ; null : la photo
+    var fondVoulu by mutableStateOf(false); private set // « Supprimer le fond… » a été demandé : la consigne reste à l'écran
+    @Volatile private var regardee = -1 // ce que l'IA a regardé : 0 la photo, sinon le numéro du calque
     val sauvegarde = Sauvegarde(c)
     private var aGarder = false
     private var gardePrevue = false
@@ -98,10 +102,12 @@ class Etat(private val c: Context) {
             quitterPhoto()
             volet = null
             ongletActuel = v
+            if (v != Onglet.IA) { cible = null; fondVoulu = false }
+            if (v != Onglet.DESSIN && cible == null && !photoVue) { changerPhotoVue(); message = texte(R.string.photo_revue) } // ces outils changent la photo : la voir
             outilActuel = derniers[v]!!
             crayons.estompe = outilActuel == Outil.ESTOMPE
             cadrer()
-            if (v == Onglet.IA && photo != null && papier == null && !ia.pret) lancer(R.string.regarde) { regarder(); null }
+            if (v == Onglet.IA && photo != null && (papier == null || cible != null) && (!ia.pret || regardee != (cible ?: 0))) lancer(R.string.regarde) { regarder(); if (fondVoulu) texte(R.string.fond_aide) else null }
         }
     var outil: Outil
         get() = outilActuel
@@ -176,14 +182,19 @@ class Etat(private val c: Context) {
     fun mesures() = ia.durees.entries.joinToString("\n") { "${it.key} : ${it.value} ms" }
 
     /** Ce que l'on voit : la photo avec son dessin. Sans dessin, la photo elle-même. */
-    fun image(): Bitmap = photo!!.let { if (calques.all { x -> x.dessin.vide() }) it else it.copy(Bitmap.Config.ARGB_8888, true).also { b -> peindre(calques, Canvas(b)) } }
+    fun image(): Bitmap = photo!!.let {
+        if (photoVue && calques.all { x -> x.dessin.vide() }) it
+        else (if (photoVue) it.copy(Bitmap.Config.ARGB_8888, true) else feuille(it.width, it.height)).also { b -> peindre(calques, Canvas(b)) }
+    }
+
+    private fun feuille(l: Int, h: Int) = Bitmap.createBitmap(l, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
 
     /** La couleur que l'on voit en un point. */
     fun couleurA(x: Int, y: Int): Int {
         val b = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         val t = Canvas(b)
         t.translate(-x.toFloat(), -y.toFloat())
-        t.drawBitmap(photo!!, 0f, 0f, null)
+        if (photoVue) t.drawBitmap(photo!!, 0f, 0f, null) else t.drawColor(android.graphics.Color.WHITE)
         peindre(calques, t)
         return b.getPixel(0, 0) and 0xFFFFFF
     }
@@ -212,7 +223,7 @@ class Etat(private val c: Context) {
         val b = photo
         if (!aGarder || b == null) return
         aGarder = false
-        sauvegarde.garder(b, marquePhoto, papier, calques, actif) { ecran.post { sauvegarde.recommencer(); aGarder = true; message = texte(R.string.pas_garde) } }
+        sauvegarde.garder(b, marquePhoto, papier, calques, actif, photoVue) { ecran.post { sauvegarde.recommencer(); aGarder = true; message = texte(R.string.pas_garde) } }
     }
 
     fun ouvrirDessin(d: File) = lancer(R.string.ouverture) {
@@ -280,10 +291,14 @@ class Etat(private val c: Context) {
     }
 
     private fun regarder() {
-        if (ia.pret) return
+        val n = cible
+        if (ia.pret && regardee == (n ?: 0)) return
+        ia.oublier()
         preparer()
         dire(R.string.regarde)
-        ia.regarder(ImageBitmap(photo!!))
+        val x = calques.find { it.numero == n }
+        ia.regarder(ImageBitmap(if (x == null) photo!! else photo!!.let { feuille(it.width, it.height) }.also { b -> x.dessin.dessiner(Canvas(b), null) }))
+        regardee = n ?: 0
     }
 
     // ---------- actions
@@ -309,6 +324,7 @@ class Etat(private val c: Context) {
             texteMis = null; oublierReglage(); source = null; chercheSource = true
             photo = b; origine = copie; choix = m; aChoix = false; modifie = false
             papier = feuille
+            photoVue = lu?.photoVue ?: true; cible = null; fondVoulu = false
             marquePhoto++
             aGarder = false
             if (lu != null) { mettreCalques(lu.calques, lu.actif); sauvegarde.reprendre(d!!, lu, marquePhoto) }
@@ -387,7 +403,7 @@ class Etat(private val c: Context) {
         val (l, h) = Masque.taille(g.width, g.height)
         val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
         ia.oublier()
-        surEcran { garder(pasEntier(photo!!, choix!!, aChoix)); photo = g; choix = m; aChoix = false; papier = null; marquePhoto++; calqueNeuf(g); change(); ajuster++ }
+        surEcran { garder(pasEntier(photo!!, choix!!, aChoix)); photo = g; choix = m; aChoix = false; papier = null; photoVue = true; marquePhoto++; calqueNeuf(g); change(); ajuster++ }
         null
     }
 
@@ -518,6 +534,88 @@ class Etat(private val c: Context) {
     fun calquesVus() = opaciteVue.let { v -> if (v == null) calques else calques.mapIndexed { n, c -> if (n == actif) c.copy(opacite = v) else c } }
 
     fun changerCalque(n: Int, f: (Calque) -> Calque) { if (libre()) remplacer(calques.toMutableList().apply { set(n, f(this[n])) }, actif) }
+
+    // ---------- la photo, dans la liste des calques
+
+    fun changerPhotoVue() { if (libre() && papier == null) { poserTexte(); garder(pasPhotoVue()); photoVue = !photoVue; change(); version++ } }
+    private fun pasPhotoVue(): Pas = Pas(false, 1, true) { photoVue = !photoVue; pasPhotoVue() }
+
+    /** La photo laisse la place à une page blanche ; les calques restent. « autres » : la liste des calques qui va avec. */
+    private fun sansPhoto(autres: List<Calque>, n: Int) {
+        val p = photo!!; val m = choix!!
+        garder(pasEntier(p, m, aChoix))
+        photo = feuille(p.width, p.height); choix = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ALPHA_8); aChoix = false
+        papier = 0xFFFFFF; photoVue = true; source = null; chercheSource = true
+        mettreCalques(autres, n)
+        marquePhoto++; regardee = -1
+        change(true); version++
+    }
+
+    fun supprimerPhoto() { if (!libre() || papier != null) return; poserTexte(); sansPhoto(calques, actif); message = texte(R.string.photo_supprimee) }
+
+    /** La photo devient le calque du dessous : elle se déplace, s'efface et se mélange comme les autres. */
+    fun photoEnCalque() {
+        if (!libre() || papier != null || calques.size >= calquesMax) return
+        lancer(R.string.applique) {
+            val p = photo!!
+            val d = Dessin(p.width, p.height).apply { peindre(0, 0, l, h) { it.drawBitmap(p, 0f, 0f, null) } }
+            surEcran { sansPhoto(listOf(Calque(numeroLibre(), d, photoVue)) + calques, 0) }
+            texte(R.string.photo_calque)
+        }
+    }
+
+    /** Le fond de la photo (null) ou de ce calque : choisir d'abord ce que l'on garde, avec l'IA. */
+    fun commencerFond(numero: Int?) {
+        if (!libre()) return
+        poserTexte()
+        if (numero == null && !photoVue) changerPhotoVue()
+        if (aChoix) vider()
+        cible = numero
+        fondVoulu = true
+        regardee = -1 // le calque a pu changer
+        volet = null; plein = false
+        outil = Outil.TOUCHER
+        retirer = false
+        message = texte(R.string.fond_aide)
+    }
+
+    /** Ne garde que ce qui est choisi ; le reste devient transparent. */
+    fun supprimerFond() {
+        val n = cible
+        if (!libre() || !aChoix || (n == null && (papier != null || calques.size >= calquesMax))) return
+        lancer(R.string.fond_retire) {
+            val m = choix!!; val p = photo!!
+            val (l, h) = p.width to p.height
+            val net = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ALPHA_8).apply { mettre(adoucir(m.octets(), m.width, m.height)) }
+            val ote = Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.DST_OUT }
+            fun decouper(t: Canvas) = t.drawBitmap(net, null, RectF(0f, 0f, l.toFloat(), h.toFloat()), ote)
+            val d = if (n == null) Dessin(l, h).apply { peindre(0, 0, l, h) { it.drawBitmap(p, 0f, 0f, null); decouper(it) } }
+                else calques.first { it.numero == n }.dessin.copie().apply { cadre()?.let { k -> peindre(k.x, k.y, k.l, k.h, ::decouper) } }
+            d.alleger()
+            ia.oublier()
+            surEcran {
+                if (n == null) sansPhoto(listOf(Calque(numeroLibre(), d)) + calques, 0)
+                else {
+                    val i = calques.indexOfFirst { it.numero == n }
+                    remplacer(calques.toMutableList().apply { set(i, this[i].copy(dessin = d)) }, i)
+                    mettreChoix(ByteArray(m.width * m.height))
+                }
+                onglet = Onglet.DESSIN
+            }
+            texte(R.string.fond_supprime)
+        }
+    }
+
+    /** Ce qu'il faut ôter (Android se sert d'une image ALPHA_8 comme d'un pochoir), avec un bord d'un point de large au lieu d'un escalier. */
+    private fun adoucir(v: ByteArray, l: Int, h: Int): ByteArray {
+        val s = ByteArray(v.size)
+        for (y in 0 until h) for (x in 0 until l) {
+            var t = 0
+            for (j in -1..1) for (i in -1..1) if (v[(y + j).coerceIn(0, h - 1) * l + (x + i).coerceIn(0, l - 1)].toInt() != 0) t++
+            s[y * l + x] = (255 - t * 255 / 9).toByte()
+        }
+        return s
+    }
 
     fun changerPapier(v: Int) { val ici = papier; if (libre() && ici != null && v != ici) { garder(pasPapier(ici)); peindrePapier(v); change() } }
     private fun peindrePapier(v: Int) { papier = v; photo!!.eraseColor(v or (0xFF shl 24)); version++ }
@@ -755,6 +853,7 @@ class Etat(private val c: Context) {
         vers.addLast(p.faire())
         if (p.modifie) { aDessin = calques.any { !it.dessin.vide() }; change() }
         if (p.change) calcul.execute { ia.oublier() }
+        regardee = -1
         historique()
         version++
     }
@@ -806,10 +905,10 @@ class Etat(private val c: Context) {
 
     private fun pasCarreaux(d: Dessin, m: Map<Int, Bitmap?>): Pas = Pas(false, modifie = true) { pasCarreaux(d, d.remettre(m)) }
 
-    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, l: List<Calque> = calques, n: Int = actif, feuille: Int? = papier, o: Bitmap? = origine): Pas = Pas(true, images = b.allocationByteCount.toLong()) {
+    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, l: List<Calque> = calques, n: Int = actif, feuille: Int? = papier, o: Bitmap? = origine, vue: Boolean = photoVue): Pas = Pas(true, images = b.allocationByteCount.toLong()) {
         val inverse = pasEntier(photo!!, choix!!, aChoix)
         val forme = b.width != photo!!.width || b.height != photo!!.height
-        photo = b; origine = o; choix = m; aChoix = a; papier = feuille; mettreCalques(l, n); marquePhoto++; cadrer(); if (forme) ajuster++
+        photo = b; origine = o; choix = m; aChoix = a; papier = feuille; photoVue = vue; mettreCalques(l, n); marquePhoto++; cadrer(); if (forme) ajuster++
         inverse
     }
 

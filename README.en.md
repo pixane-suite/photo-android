@@ -159,17 +159,18 @@ The name of a button appears when you hold it, or when the mouse passes over it.
   airbrush, chalk, oil paint, spray can. Touch a family to see its types. Each one keeps its size (from 0.1) and opacity; you can adjust it and keep it as **your own pencil**.
 - **Eraser** like a real one (opacity below 100%): each pass removes a little more, without lifting. **Hold to straighten**: a tip
   kept still at the end of a stroke makes it straight, or a smooth curve.
-- **Pen**: pressure and tilt change the line; its button or its eraser rubs out; a resting hand does not draw.
+- **Pen**: pressure and tilt change the line; its button or its eraser rubs out; a resting hand neither draws nor moves the image.
 - **Eraser**, **Smudge**, **Fill** (with tolerance), **Shapes** (line, curve to pull, arrow, rectangle, oval, triangle), **Select** (move, enlarge,
   turn, copy, mirror), **Insert an image**, colour picker.
 - **Symmetry**: left / right, top / bottom, four, rosette.
 - **Layers**: opacity, four blending modes, paint only on what is already painted.
-- The drawing stays **above the photo**, which it never changes.
+- **The photo** is in the layer list: hide it, delete it, make it a layer. The drawing never changes it.
 
 ### AI tab
 
 - **Select** an object: touch it, outline it or paint it. **Add** and **Remove** correct the selection.
 - **Erase**: the object disappears and the AI rebuilds the background.
+- **Remove the background** of the photo or of an inserted image: what is selected stays, the rest becomes transparent.
 - **Upscale ×2 / ×4**: more definition. This is the longest computation.
 - **Another AI** (optional, off by default): hands a copy of the photo to the AI app you choose.
 
@@ -187,10 +188,10 @@ Another tablet will be faster or slower.
 
 | Gesture | Effect |
 |---|---|
-| Two fingers | move, zoom; when drawing, turn the page |
+| Two fingers apart | move, zoom; when drawing, turn the page |
 | Short two-finger tap | undo |
 | Short three-finger tap | redo |
-| One finger, when drawing | draws until a pen has been used; after that, moves the image |
+| One finger, when drawing | draws until a pen has been used; after that, nothing: a resting hand must not move the image (**Hand** tool: one finger is enough) |
 
 ### Keyboard, mouse and touchpad
 
@@ -221,6 +222,7 @@ browser. Installing the new file **over** the old one keeps your drawings and se
 - **“Not enough memory for this photo”**: close other apps or crop the photo.
 - **The pen does not draw**: the selected layer may be hidden; a message says so at the bottom.
 - **The finger no longer draws**: this is intended once the pen has been used.
+- **The image moves while drawing**: Settings, **Lock the image while drawing**.
 - **Erasing leaves a trace**: see the end of [tutorial 6](docs/tutoriels/en/06-erase-object.md).
 
 ### Privacy

@@ -201,7 +201,7 @@ large for the memory of the tablet.
 - As soon as the pen is used, your hand can rest on the screen: it does not draw.
 - The **Eraser** (**4**), the button of the pen or its own eraser rub out. With an **Opacity** below 100%, it rubs like a real
   eraser: each pass removes a little more, without lifting the pen, and pressing removes faster.
-- **Two fingers** move, zoom and turn the page. A short two-finger tap undoes, a three-finger tap redoes.
+- A **resting hand** does nothing once the pen has been used. **Two fingers** apart move, zoom and turn the page. A short two-finger tap undoes, a three-finger tap redoes.
 
 ## Step 3: colours
 
@@ -259,7 +259,22 @@ A **layer** is a transparent sheet laid over the image. You draw on the selected
 - **Blending** (**5**): with **Multiply**, the colour lets the line below show through.
 - Paint only on what is already painted: to shade a shape without going over its edges.
 
-> The photo always stays below and is never changed by the drawing. On a blank page, the colour of the paper is chosen here;
+## The opened photo
+
+It is at the bottom of the list, named **Photo**.
+
+- The **eye** hides or shows it; the **bin** deletes it and keeps the layers.
+- **Make the photo a layer**: move it, erase it and blend it like the others.
+
+## Remove the background
+
+1. **Remove the photo's background…**, or **this layer's background…** for an inserted image.
+2. Touch what you want to **keep**; **Add** and **Remove** correct the selection.
+3. Touch **Remove the background**: the rest becomes transparent.
+
+To keep the transparency: **Save**, **PNG without the paper**.
+
+> The drawing never changes the photo, and **Undo** brings it back if it was deleted. On a blank page, the colour of the paper is chosen here;
 > saving as PNG without the paper gives a transparent drawing.
 """),
 ("10-shapes-fill-symmetry", "Shapes, fill, symmetry", """
@@ -337,6 +352,7 @@ You can also take the whole layer without circling it, or **Insert an image…**
 - The whole interface (**2**), the text and the icons: larger or smaller.
 - Drawing hand (**3**): for left-handed people, the tools move to the other side.
 - Ways of working (**4**): finger, mouse, touchpad, keyboard and gestures can each be turned on or off. The pen always works.
+- **Lock the image while drawing**: only the **Hand** tool moves it.
 - **Lock page rotation**: two fingers no longer turn it. **Lock screen rotation**: the picture stays the same way up when the
   tablet is turned.
 

@@ -75,7 +75,6 @@
     <string name="ap_suite">Fait partie de la Suite Pixane.</string>
     <string name="ap_quoi">Retouche photo et dessin pour tablette, avec une IA calculée sur la tablette elle-même : choisir un objet, l\'effacer, agrandir.</string>
     <string name="ap_auteur">© 2026 Georges Christophe (chrypox). Licence Pixane 1.3 : gratuit, code source disponible, non commercial. Modifications permises en gardant le nom de l\'auteur et la même licence.</string>
-    <string name="ap_ia">« Je ne suis pas développeur : c\'est une IA qui a tapé l\'essentiel du code, moi j\'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »</string>
     <string name="ap_vie_privee">Vie privée : pas de compte, pas de publicité, pas de statistiques. Vos photos restent sur la tablette, sauf si vous activez vous-même « Autre IA » et confirmez chaque photo envoyée.</string>
     <string name="ap_composants">Construit avec ONNX Runtime (MIT), Jetpack Compose et Kotlin (Apache-2.0). Modèles d\'IA : SAM 2.1 et LaMa (Apache-2.0), Real-ESRGAN (BSD-3-Clause).</string>
     <string name="ap_image">Merci à Alf van Beem pour la photo de la voiture de course (« Maserati 250F pic1 », Wikimedia Commons, domaine public). Fond, insignes et inscriptions retirés pour Pixane ; la moitié dessinée a été tracée par un programme, avec le crayon de cette application. Pixane n\'a aucun lien avec la marque de cette voiture.</string>
@@ -265,7 +264,20 @@
     <string name="c_masquer">Masquer</string>
     <string name="c_montrer">Montrer</string>
     <string name="c_opacite">Opacité du calque</string>
-    <string name="c_photo">En dessous : la photo, qui ne change jamais.</string>
+    <string name="ap_ia">« Je ne suis pas développeur : c\'est une IA qui a tapé l\'essentiel du code, moi j\'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »</string>
+    <string name="c_photo">Photo</string>
+    <string name="photo_supprimer">Supprimer la photo</string>
+    <string name="photo_supprimee">Photo supprimée, les calques restent. « Annuler » la fait revenir.</string>
+    <string name="photo_en_calque">Faire de la photo un calque</string>
+    <string name="photo_calque">La photo est maintenant un calque : on peut la déplacer, la gommer ou la rendre transparente.</string>
+    <string name="photo_revue">La photo est de nouveau visible : ces outils la changent.</string>
+    <string name="fond">Supprimer le fond</string>
+    <string name="fond_photo">Supprimer le fond de la photo…</string>
+    <string name="fond_calque">Supprimer le fond de ce calque…</string>
+    <string name="fond_aide">Touchez ce qu\'il faut garder, puis « Supprimer le fond ».</string>
+    <string name="fond_explique">Garde ce qui est choisi ; le reste devient transparent</string>
+    <string name="fond_retire">Suppression du fond…</string>
+    <string name="fond_supprime">Fond supprimé. Pour le garder transparent : Enregistrer, PNG sans le papier.</string>
     <string name="papier">Couleur du papier</string>
     <string name="melange">Mélange</string>
     <string name="m_normal">Normal</string>
@@ -295,7 +307,7 @@
     <string name="zoom">Zoomer, dézoomer</string>
     <string name="entrees">Façons de travailler</string>
     <string name="e_doigt">Dessiner au doigt</string>
-    <string name="e_doigt_aide">Tant qu\'aucun stylet n\'a servi. Éteint : le doigt déplace seulement l\'image.</string>
+    <string name="e_doigt_aide">Tant qu\'aucun stylet n\'a servi ; ensuite deux doigts déplacent l\'image, et la main posée ne fait rien. Éteint : le doigt déplace seulement l\'image.</string>
     <string name="e_souris">Souris</string>
     <string name="e_souris_aide">Gauche : l\'outil. Droit : gommer. Milieu : déplacer. Molette : zoomer ; avec Maj : la taille.</string>
     <string name="e_pave">Pavé tactile</string>
@@ -346,6 +358,8 @@
     <string name="b_bombe">Bombe</string>
     <string name="v_classique">Classique</string>
     <string name="modeles_voir">Modèles</string>
+    <string name="e_image">Bloquer l\'image pendant le dessin</string>
+    <string name="e_image_aide">Aucun toucher ne la déplace, même à deux doigts. Pour la déplacer : l\'outil Main.</string>
     <string name="e_page">Bloquer la rotation de la page</string>
     <string name="e_page_aide">Deux doigts déplacent et zooment encore, mais ne tournent plus la page.</string>
     <string name="e_ecran">Bloquer la rotation de l\'écran</string>

@@ -203,7 +203,7 @@ aussi. **Durée :** 10 minutes.
 - Dès que le stylet sert, la main peut se poser sur l'écran : elle ne dessine pas.
 - **Gomme** (**4**), le bouton du stylet ou sa gomme effacent. Avec une **Opacité** sous 100 %, elle frotte comme une vraie
   gomme : chaque passage enlève un peu plus, sans lever le stylet, et appuyer enlève plus vite.
-- **Deux doigts** déplacent, zooment et tournent la page. Un toucher bref à deux doigts annule, à trois doigts rétablit.
+- La **main posée** ne fait rien dès que le stylet a servi. **Deux doigts** écartés déplacent, zooment et tournent la page. Un toucher bref à deux doigts annule, à trois doigts rétablit.
 
 ## Étape 3 : les couleurs
 
@@ -261,7 +261,22 @@ Un **calque** est une feuille transparente posée sur l'image. On dessine sur ce
 - **Mélange** (**5**) : avec **Multiplier**, la couleur laisse voir le trait en dessous.
 - **Ne peindre que sur le déjà peint** : pour ombrer une forme sans déborder.
 
-> La photo reste toujours en dessous et n'est jamais changée par le dessin. Sur une page blanche, la **couleur du papier** se
+## La photo ouverte
+
+Elle est en bas de la liste, sous le nom **Photo**.
+
+- L'**œil** la cache ou la montre ; la **poubelle** la supprime et garde les calques.
+- **Faire de la photo un calque** : elle se déplace, se gomme et se mélange comme les autres.
+
+## Supprimer le fond
+
+1. **Supprimer le fond de la photo…**, ou **de ce calque…** pour une image insérée.
+2. Toucher ce qu'il faut **garder** ; **Ajouter** et **Retirer** corrigent le choix.
+3. Toucher **Supprimer le fond** : le reste devient transparent.
+
+Pour garder la transparence : **Enregistrer**, **PNG sans le papier**.
+
+> Le dessin ne change jamais la photo, et **Annuler** la fait revenir si elle a été supprimée. Sur une page blanche, la **couleur du papier** se
 > choisit ici ; **PNG sans le papier** enregistre un dessin transparent.
 """),
 ("10-formes-remplir-symetrie", "Formes, remplissage, symétrie", """
@@ -342,6 +357,7 @@ logo, un modèle à suivre…
 - **Main qui dessine** (**3**) : pour un gaucher, les outils passent de l'autre côté.
 - **Façons de travailler** (**4**) : doigt, souris, pavé tactile, clavier et gestes s'allument ou s'éteignent un par un. Le
   stylet marche toujours.
+- **Bloquer l'image pendant le dessin** : seul l'outil **Main** la déplace.
 - **Bloquer la rotation de la page** : deux doigts ne la tournent plus. **Bloquer la rotation de l'écran** : l'image reste dans
   le même sens quand on tourne la tablette.
 

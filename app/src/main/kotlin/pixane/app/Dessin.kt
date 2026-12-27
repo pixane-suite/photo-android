@@ -61,6 +61,12 @@ class Dessin(override val l: Int, override val h: Int) : Image {
 
     fun vide() = carreaux.all { it == null }
 
+    /** Oublie les carreaux où il ne reste rien. */
+    fun alleger() {
+        val px = IntArray(COTE * COTE)
+        for (n in pleins()) { carreaux[n]!!.getPixels(px, 0, COTE, 0, 0, COTE, COTE); if (px.all { it ushr 24 == 0 }) { carreaux[n] = null; marques[n] = ++compteur } }
+    }
+
     private fun neuf() = Bitmap.createBitmap(COTE, COTE, Bitmap.Config.ARGB_8888).also { it.setHasMipMap(true) } // net aussi vu de loin
 
     private inline fun chaque(x: Int, y: Int, l: Int, h: Int, f: (n: Int, x0: Int, y0: Int, x1: Int, y1: Int) -> Unit) {

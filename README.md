@@ -161,17 +161,18 @@ Le nom d'un bouton s'affiche en gardant le doigt dessus, ou en passant la souris
   aérographe, craie, huile, bombe. Toucher une famille montre ses modèles. Chacun garde sa taille (dès 0,1) et son opacité ; il se règle et se garde comme **votre crayon**.
 - **Gomme** comme une vraie (opacité sous 100 %) : chaque passage enlève un peu plus, sans lever. **Tenir pour redresser** : la
   pointe immobile à la fin d'un trait le rend droit, ou en fait une courbe lisse.
-- **Stylet** : la pression et l'inclinaison changent le trait ; son bouton ou sa gomme efface ; la main posée ne dessine pas.
+- **Stylet** : la pression et l'inclinaison changent le trait ; son bouton ou sa gomme efface ; la main posée ne dessine pas et ne déplace pas l'image.
 - **Gomme**, **Estompe**, **Remplir** (avec tolérance), **Formes** (ligne, courbe à tirer, flèche, rectangle, ovale, triangle), **Sélection**
   (déplacer, agrandir, tourner, copier, retourner), **Insérer une image**, **Pipette**.
 - **Symétrie** : gauche / droite, haut / bas, quatre, rosace.
 - **Calques** : opacité, mélanges Normal, Multiplier, Éclaircir et Incruster, « Ne peindre que sur le déjà peint ».
-- Le dessin reste **par-dessus la photo**, qu'il ne change jamais.
+- **La photo** est dans la liste des calques : la cacher, la supprimer, en faire un calque. Le dessin ne la change jamais.
 
 ### Onglet IA
 
 - **Choisir** un objet : le toucher, l'entourer ou le peindre. **Ajouter** et **Retirer** corrigent le choix.
 - **Effacer** : l'objet disparaît et l'IA refait le fond.
+- **Supprimer le fond** de la photo ou d'une image insérée : garder ce qui est choisi, le reste devient transparent.
 - **Upscale ×2 / ×4** : plus de définition. C'est le calcul le plus long.
 - **Autre IA** (facultatif, éteint au départ) : remet une copie de la photo à l'application d'IA que vous choisissez.
 
@@ -189,10 +190,10 @@ Une autre tablette ira plus vite ou plus lentement.
 
 | Geste | Effet |
 |---|---|
-| Deux doigts | déplacer, zoomer ; en dessin, tourner la page |
+| Deux doigts écartés | déplacer, zoomer ; en dessin, tourner la page |
 | Toucher bref à deux doigts | annuler |
 | Toucher bref à trois doigts | rétablir |
-| Un doigt, dans le dessin | dessine tant qu'aucun stylet n'a servi ; ensuite, déplace l'image |
+| Un doigt, dans le dessin | dessine tant qu'aucun stylet n'a servi ; ensuite, plus rien : la main posée ne doit pas bouger l'image (outil **Main** : un doigt suffit) |
 
 ### Clavier, souris et pavé tactile
 
@@ -227,6 +228,7 @@ désinstaller avant.
 - **« Pas assez de mémoire pour cette photo »** : fermer les autres applications ou recadrer la photo.
 - **Le stylet ne dessine pas** : le calque choisi est peut-être caché ; un message le dit en bas.
 - **Le doigt ne dessine plus** : c'est voulu dès que le stylet a servi.
+- **L'image bouge en dessinant** : Réglages, **Bloquer l'image pendant le dessin**.
 - **L'effacement laisse une trace** : voir la fin du [tutoriel 6](docs/tutoriels/fr/06-effacer-objet.md).
 
 ### Vie privée

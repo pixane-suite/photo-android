@@ -25,7 +25,7 @@ aussi. **Durée :** 10 minutes.
 - Dès que le stylet sert, la main peut se poser sur l'écran : elle ne dessine pas.
 - **Gomme** (**4**), le bouton du stylet ou sa gomme effacent. Avec une **Opacité** sous 100 %, elle frotte comme une vraie
   gomme : chaque passage enlève un peu plus, sans lever le stylet, et appuyer enlève plus vite.
-- **Deux doigts** déplacent, zooment et tournent la page. Un toucher bref à deux doigts annule, à trois doigts rétablit.
+- La **main posée** ne fait rien dès que le stylet a servi. **Deux doigts** écartés déplacent, zooment et tournent la page. Un toucher bref à deux doigts annule, à trois doigts rétablit.
 
 ## Étape 3 : les couleurs
 

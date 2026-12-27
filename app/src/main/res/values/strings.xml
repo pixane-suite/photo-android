@@ -75,7 +75,6 @@
     <string name="ap_suite">Part of the Pixane Suite.</string>
     <string name="ap_quoi">Photo retouching and drawing for tablets, with AI computed on the tablet itself: select an object, erase it, upscale.</string>
     <string name="ap_auteur">© 2026 Georges Christophe (chrypox). Pixane Licence 1.3: free of charge, source code available, non-commercial. Changes allowed if the author\'s name and the same licence are kept.</string>
-    <string name="ap_ia">“I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!”</string>
     <string name="ap_vie_privee">Privacy: no account, no advertising, no statistics. Your photos stay on the tablet, unless you turn on “Another AI” yourself and confirm each photo you send.</string>
     <string name="ap_composants">Built with ONNX Runtime (MIT), Jetpack Compose and Kotlin (Apache-2.0). AI models: SAM 2.1 and LaMa (Apache-2.0), Real-ESRGAN (BSD-3-Clause).</string>
     <string name="ap_image">Thank you to Alf van Beem for the photo of the racing car (“Maserati 250F pic1”, Wikimedia Commons, public domain). Background, badges and lettering removed for Pixane; the pencil half was drawn by a script, with the pencil of this application. Pixane has no link with the maker of this car.</string>
@@ -265,7 +264,20 @@
     <string name="c_masquer">Hide</string>
     <string name="c_montrer">Show</string>
     <string name="c_opacite">Layer opacity</string>
-    <string name="c_photo">Below: the photo, which never changes.</string>
+    <string name="ap_ia">“I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!”</string>
+    <string name="c_photo">Photo</string>
+    <string name="photo_supprimer">Delete the photo</string>
+    <string name="photo_supprimee">Photo deleted, layers kept. Undo brings it back.</string>
+    <string name="photo_en_calque">Make the photo a layer</string>
+    <string name="photo_calque">The photo is now a layer: move it, erase it or make it see-through.</string>
+    <string name="photo_revue">The photo is shown again: these tools change it.</string>
+    <string name="fond">Remove the background</string>
+    <string name="fond_photo">Remove the photo\'s background…</string>
+    <string name="fond_calque">Remove this layer\'s background…</string>
+    <string name="fond_aide">Touch what you want to keep, then “Remove the background”.</string>
+    <string name="fond_explique">Keeps what is selected; the rest becomes transparent</string>
+    <string name="fond_retire">Removing the background…</string>
+    <string name="fond_supprime">Background removed. To keep it transparent: Save, PNG without the paper.</string>
     <string name="papier">Paper colour</string>
     <string name="melange">Blending</string>
     <string name="m_normal">Normal</string>
@@ -295,7 +307,7 @@
     <string name="zoom">Zoom in, zoom out</string>
     <string name="entrees">Ways of working</string>
     <string name="e_doigt">Drawing with a finger</string>
-    <string name="e_doigt_aide">Until a pen is used. Off: a finger only moves the image.</string>
+    <string name="e_doigt_aide">Until a pen is used; then two fingers move the image, and a resting hand does nothing. Off: a finger only moves the image.</string>
     <string name="e_souris">Mouse</string>
     <string name="e_souris_aide">Left: the tool. Right: erase. Middle: move. Wheel: zoom; with Shift: size.</string>
     <string name="e_pave">Touchpad</string>
@@ -346,6 +358,8 @@
     <string name="b_bombe">Spray can</string>
     <string name="v_classique">Classic</string>
     <string name="modeles_voir">Types</string>
+    <string name="e_image">Lock the image while drawing</string>
+    <string name="e_image_aide">No touch moves it, not even two fingers. To move it: the Hand tool.</string>
     <string name="e_page">Lock page rotation</string>
     <string name="e_page_aide">Two fingers still move and zoom, but no longer turn the page.</string>
     <string name="e_ecran">Lock screen rotation</string>

@@ -322,7 +322,7 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
             DropdownMenu(format, { format = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.jpeg)) }, { format = false; e.enregistrer(false) })
                 DropdownMenuItem({ Text(stringResource(R.string.png)) }, { format = false; e.enregistrer(true) })
-                if (e.papier != null) DropdownMenuItem({ Text(stringResource(R.string.png_sans_papier)) }, { format = false; e.enregistrer(true, true) })
+                if (e.papier != null || !e.photoVue) DropdownMenuItem({ Text(stringResource(R.string.png_sans_papier)) }, { format = false; e.enregistrer(true, true) })
             }
         }
         Spacer(Modifier.width(16.dp))
@@ -385,6 +385,7 @@ private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
             return@Column
         }
         Titre(stringResource(R.string.choix))
+        if (e.fondVoulu) Text(stringResource(R.string.fond_aide), Modifier.background(LocalCouleurs.current.accentDoux, RoundedCornerShape(10.dp)).padding(10.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         val aide = when (e.outil) {
             Outil.TOUCHER -> R.string.aide_toucher
             Outil.ENTOURER -> R.string.aide_entourer
@@ -394,6 +395,8 @@ private fun Panneau(e: Etat, essai: @Composable () -> Unit) {
         Text(stringResource(aide), fontSize = 14.sp)
         Choix(e, libre)
         Titre(stringResource(R.string.ia))
+        if (e.cible != null || e.papier == null) Action(Traces.detourer, stringResource(R.string.fond), stringResource(R.string.fond_explique), libre && e.aChoix) { e.supprimerFond() }
+        if (e.cible != null) return@Column // seul le fond de ce calque : Effacer et Upscale changent la photo
         Action(Traces.effacer, stringResource(R.string.effacer), stringResource(R.string.effacer_aide), libre && e.aChoix) { e.effacer() }
         for (f in listOf(2, 4)) {
             val possible = e.peutAgrandir(f)

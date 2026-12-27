@@ -25,7 +25,22 @@ A **layer** is a transparent sheet laid over the image. You draw on the selected
 - **Blending** (**5**): with **Multiply**, the colour lets the line below show through.
 - Paint only on what is already painted: to shade a shape without going over its edges.
 
-> The photo always stays below and is never changed by the drawing. On a blank page, the colour of the paper is chosen here;
+## The opened photo
+
+It is at the bottom of the list, named **Photo**.
+
+- The **eye** hides or shows it; the **bin** deletes it and keeps the layers.
+- **Make the photo a layer**: move it, erase it and blend it like the others.
+
+## Remove the background
+
+1. **Remove the photo's background…**, or **this layer's background…** for an inserted image.
+2. Touch what you want to **keep**; **Add** and **Remove** correct the selection.
+3. Touch **Remove the background**: the rest becomes transparent.
+
+To keep the transparency: **Save**, **PNG without the paper**.
+
+> The drawing never changes the photo, and **Undo** brings it back if it was deleted. On a blank page, the colour of the paper is chosen here;
 > saving as PNG without the paper gives a transparent drawing.
 
 ---

@@ -38,7 +38,7 @@ import java.util.Date
 import java.util.concurrent.Executors
 
 /** Ce qui est lu d'un dessin gardé. */
-class Lu(val photo: Bitmap, val papier: Int?, val calques: List<Calque>, val actif: Int)
+class Lu(val photo: Bitmap, val papier: Int?, val calques: List<Calque>, val actif: Int, val photoVue: Boolean = true)
 
 /** Un dessin gardé, pour la liste. */
 class Projet(val dossier: File, val vue: Bitmap?, val l: Int, val h: Int, val date: Long)
@@ -63,7 +63,7 @@ class Sauvegarde(c: Context) {
     private fun cle(d: Dessin, n: Int) = "${d.marques[n]}-$n" // la marque change à chaque écriture, et n'est jamais reprise
 
     /** À appeler sur le fil de l'écran, entre deux traits : copie ce qui a changé, puis écrit ailleurs. */
-    fun garder(photo: Bitmap, marquePhoto: Int, papier: Int?, calques: List<Calque>, actif: Int, rate: (Throwable) -> Unit) {
+    fun garder(photo: Bitmap, marquePhoto: Int, papier: Int?, calques: List<Calque>, actif: Int, photoVue: Boolean, rate: (Throwable) -> Unit) {
         val d = dossier ?: File(racine, "${System.currentTimeMillis()}").also { dossier = it }
         val aEcrire = ArrayList<Pair<String, Bitmap>>()
         val liste = JSONArray()
@@ -81,6 +81,7 @@ class Sauvegarde(c: Context) {
             photoGardee = marquePhoto
         }
         val j = JSONObject().put("version", 1).put("l", photo.width).put("h", photo.height).put("actif", actif).put("calques", liste)
+        if (!photoVue) j.put("photoCachee", true)
         if (papier != null) j.put("papier", papier) else j.put("photo", photoNom)
         fil.execute {
             try {
@@ -88,7 +89,7 @@ class Sauvegarde(c: Context) {
                 for ((n, b) in aEcrire) File(d, n).outputStream().use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) { n } }
                 val r = minOf(480f / photo.width, 480f / photo.height)
                 val vue = Bitmap.createBitmap(maxOf(1, (photo.width * r).toInt()), maxOf(1, (photo.height * r).toInt()), Bitmap.Config.ARGB_8888)
-                Canvas(vue).apply { scale(r, r); drawBitmap(photo, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG)); peindre(calques, this) }
+                Canvas(vue).apply { scale(r, r); if (photoVue) drawBitmap(photo, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG)) else drawColor(android.graphics.Color.WHITE); peindre(calques, this) }
                 File(d, "vue.jpg").outputStream().use { vue.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 val neuf = File(d, "dessin.neuf")
                 neuf.outputStream().use { it.write(j.toString().toByteArray()); it.fd.sync() }
@@ -122,7 +123,7 @@ class Sauvegarde(c: Context) {
             for (n in t.keys()) dessin.poser(n.toInt(), BitmapFactory.decodeFile(File(d, t.getString(n)).path, o) ?: error("carreau $n"))
             Calque(x.getInt("numero"), dessin, x.getBoolean("visible"), x.getDouble("opacite").toFloat(), Melange.entries.find { it.name == x.getString("melange") } ?: Melange.NORMAL, x.getBoolean("verrou"))
         }
-        return Lu(photo, papier, calques, j.getInt("actif").coerceIn(calques.indices))
+        return Lu(photo, papier, calques, j.getInt("actif").coerceIn(calques.indices), !j.optBoolean("photoCachee"))
     }
 
     /** Le dessin lu devient le dessin en cours : la suite s'écrit dans son dossier. */

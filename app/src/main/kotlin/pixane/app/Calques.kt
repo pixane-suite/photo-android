@@ -78,13 +78,31 @@ fun PanneauCalques(e: Etat) {
             Image(vue, null, Modifier.size(56.dp, 40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White))
             Text(nom, Modifier.weight(1f), fontWeight = if (choisi) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             if (choisi) Bouton(Traces.poubelle, stringResource(R.string.c_supprimer), libre) { e.supprimerCalque() }
-            Box(Modifier.alpha(if (x.visible) 1f else 0.3f)) {
-                Bouton(Traces.oeil, "${stringResource(if (x.visible) R.string.c_masquer else R.string.c_montrer)} : $nom", libre) { e.changerCalque(n) { it.copy(visible = !it.visible) } }
+            Box(Modifier.alpha(if (x.visible) 1f else 0.55f)) {
+                Bouton(if (x.visible) Traces.oeil else Traces.oeil_barre, "${stringResource(if (x.visible) R.string.c_masquer else R.string.c_montrer)} : $nom", libre) { e.changerCalque(n) { it.copy(visible = !it.visible) } }
             }
         }
     }
     val papier = e.papier
-    if (papier == null) Text(stringResource(R.string.c_photo), fontSize = 13.sp, color = k.discret)
+    if (papier == null) {
+        val nom = stringResource(R.string.c_photo)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(k.pastille).padding(horizontal = 6.dp),
+            Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+        ) {
+            val v = e.version // lu : la marque n'est pas suivie par l'écran
+            val marque = v.let { e.marquePhoto }
+            val vue = remember(marque) { vuePhoto(e.photo!!) }
+            Image(vue, null, Modifier.size(56.dp, 40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White))
+            Text(nom, Modifier.weight(1f), maxLines = 1)
+            Bouton(Traces.poubelle, stringResource(R.string.photo_supprimer), libre) { e.supprimerPhoto() }
+            Box(Modifier.alpha(if (e.photoVue) 1f else 0.55f)) {
+                Bouton(if (e.photoVue) Traces.oeil else Traces.oeil_barre, "${stringResource(if (e.photoVue) R.string.c_masquer else R.string.c_montrer)} : $nom", libre) { e.changerPhotoVue() }
+            }
+        }
+        Pastille(stringResource(R.string.photo_en_calque), false, libre && liste.size < e.calquesMax) { e.photoEnCalque() }
+        Pastille(stringResource(R.string.fond_photo), false, libre && liste.size < e.calquesMax) { e.commencerFond(null) }
+    }
     else {
         Text(stringResource(R.string.papier), fontSize = 14.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(5.dp)) {
@@ -97,6 +115,7 @@ fun PanneauCalques(e: Etat) {
             }
         }
     }
+    Pastille(stringResource(R.string.fond_calque), false, libre && !c.dessin.vide() && c.visible) { e.commencerFond(c.numero) }
     val opacite = e.opaciteVue ?: c.opacite // pendant qu'on glisse : le dessin suit tout de suite ; une seule étape pour Annuler, au lâcher
     DisposableEffect(e.calques, i) { onDispose { e.opaciteVue = null } }
     Text("${stringResource(R.string.c_opacite)} : ${(opacite * 100).roundToInt()} %", fontSize = 14.sp)
@@ -110,6 +129,14 @@ fun PanneauCalques(e: Etat) {
     Pastille(stringResource(R.string.tout_effacer), false, libre && e.aDessin) { e.effacerDessin() }
     Text(stringResource(R.string.aide_calques), fontSize = 13.sp, color = k.discret)
 }
+
+private fun vuePhoto(b: Bitmap) = Bitmap.createBitmap(112, 80, Bitmap.Config.ARGB_8888).also {
+    val r = minOf(112f / b.width, 80f / b.height)
+    val c = Toile2(it)
+    c.translate((112 - b.width * r) / 2, (80 - b.height * r) / 2)
+    c.scale(r, r)
+    c.drawBitmap(b, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+}.asImageBitmap()
 
 private fun vueCalque(d: Dessin) = Bitmap.createBitmap(112, 80, Bitmap.Config.ARGB_8888).also {
     val r = minOf(112f / d.l, 80f / d.h)

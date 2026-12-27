@@ -25,6 +25,7 @@
 - **Main qui dessine** (**3**) : pour un gaucher, les outils passent de l'autre côté.
 - **Façons de travailler** (**4**) : doigt, souris, pavé tactile, clavier et gestes s'allument ou s'éteignent un par un. Le
   stylet marche toujours.
+- **Bloquer l'image pendant le dessin** : seul l'outil **Main** la déplace.
 - **Bloquer la rotation de la page** : deux doigts ne la tournent plus. **Bloquer la rotation de l'écran** : l'image reste dans
   le même sens quand on tourne la tablette.
 

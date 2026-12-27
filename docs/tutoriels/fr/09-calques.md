@@ -25,7 +25,22 @@ Un **calque** est une feuille transparente posée sur l'image. On dessine sur ce
 - **Mélange** (**5**) : avec **Multiplier**, la couleur laisse voir le trait en dessous.
 - **Ne peindre que sur le déjà peint** : pour ombrer une forme sans déborder.
 
-> La photo reste toujours en dessous et n'est jamais changée par le dessin. Sur une page blanche, la **couleur du papier** se
+## La photo ouverte
+
+Elle est en bas de la liste, sous le nom **Photo**.
+
+- L'**œil** la cache ou la montre ; la **poubelle** la supprime et garde les calques.
+- **Faire de la photo un calque** : elle se déplace, se gomme et se mélange comme les autres.
+
+## Supprimer le fond
+
+1. **Supprimer le fond de la photo…**, ou **de ce calque…** pour une image insérée.
+2. Toucher ce qu'il faut **garder** ; **Ajouter** et **Retirer** corrigent le choix.
+3. Toucher **Supprimer le fond** : le reste devient transparent.
+
+Pour garder la transparence : **Enregistrer**, **PNG sans le papier**.
+
+> Le dessin ne change jamais la photo, et **Annuler** la fait revenir si elle a été supprimée. Sur une page blanche, la **couleur du papier** se
 > choisit ici ; **PNG sans le papier** enregistre un dessin transparent.
 
 ---

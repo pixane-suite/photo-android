@@ -278,7 +278,20 @@ TEXTES = [  # nom, anglais, français
     ("c_masquer", "Hide", "Masquer"),
     ("c_montrer", "Show", "Montrer"),
     ("c_opacite", "Layer opacity", "Opacité du calque"),
-    ("c_photo", "Below: the photo, which never changes.", "En dessous : la photo, qui ne change jamais."),
+    ("ap_ia", "“I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!”", "« Je ne suis pas développeur : c'est une IA qui a tapé l'essentiel du code, moi j'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »"),
+    ("c_photo", "Photo", "Photo"),
+    ("photo_supprimer", "Delete the photo", "Supprimer la photo"),
+    ("photo_supprimee", "Photo deleted, layers kept. Undo brings it back.", "Photo supprimée, les calques restent. « Annuler » la fait revenir."),
+    ("photo_en_calque", "Make the photo a layer", "Faire de la photo un calque"),
+    ("photo_calque", "The photo is now a layer: move it, erase it or make it see-through.", "La photo est maintenant un calque : on peut la déplacer, la gommer ou la rendre transparente."),
+    ("photo_revue", "The photo is shown again: these tools change it.", "La photo est de nouveau visible : ces outils la changent."),
+    ("fond", "Remove the background", "Supprimer le fond"),
+    ("fond_photo", "Remove the photo's background…", "Supprimer le fond de la photo…"),
+    ("fond_calque", "Remove this layer's background…", "Supprimer le fond de ce calque…"),
+    ("fond_aide", "Touch what you want to keep, then “Remove the background”.", "Touchez ce qu'il faut garder, puis « Supprimer le fond »."),
+    ("fond_explique", "Keeps what is selected; the rest becomes transparent", "Garde ce qui est choisi ; le reste devient transparent"),
+    ("fond_retire", "Removing the background…", "Suppression du fond…"),
+    ("fond_supprime", "Background removed. To keep it transparent: Save, PNG without the paper.", "Fond supprimé. Pour le garder transparent : Enregistrer, PNG sans le papier."),
     ("papier", "Paper colour", "Couleur du papier"),
     ("melange", "Blending", "Mélange"),
     ("m_normal", "Normal", "Normal"),
@@ -308,7 +321,7 @@ TEXTES = [  # nom, anglais, français
     ("zoom", "Zoom in, zoom out", "Zoomer, dézoomer"),
     ("entrees", "Ways of working", "Façons de travailler"),
     ("e_doigt", "Drawing with a finger", "Dessiner au doigt"),
-    ("e_doigt_aide", "Until a pen is used. Off: a finger only moves the image.", "Tant qu'aucun stylet n'a servi. Éteint : le doigt déplace seulement l'image."),
+    ("e_doigt_aide", "Until a pen is used; then two fingers move the image, and a resting hand does nothing. Off: a finger only moves the image.", "Tant qu'aucun stylet n'a servi ; ensuite deux doigts déplacent l'image, et la main posée ne fait rien. Éteint : le doigt déplace seulement l'image."),
     ("e_souris", "Mouse", "Souris"),
     ("e_souris_aide", "Left: the tool. Right: erase. Middle: move. Wheel: zoom; with Shift: size.", "Gauche : l'outil. Droit : gommer. Milieu : déplacer. Molette : zoomer ; avec Maj : la taille."),
     ("e_pave", "Touchpad", "Pavé tactile"),
@@ -359,6 +372,8 @@ TEXTES = [  # nom, anglais, français
     ("b_bombe", "Spray can", "Bombe"),
     ("v_classique", "Classic", "Classique"),
     ("modeles_voir", "Types", "Modèles"),
+    ("e_image", "Lock the image while drawing", "Bloquer l'image pendant le dessin"),
+    ("e_image_aide", "No touch moves it, not even two fingers. To move it: the Hand tool.", "Aucun toucher ne la déplace, même à deux doigts. Pour la déplacer : l'outil Main."),
     ("e_page", "Lock page rotation", "Bloquer la rotation de la page"),
     ("e_page_aide", "Two fingers still move and zoom, but no longer turn the page.", "Deux doigts déplacent et zooment encore, mais ne tournent plus la page."),
     ("e_ecran", "Lock screen rotation", "Bloquer la rotation de l'écran"),
@@ -542,6 +557,8 @@ def icones():
         sortie.append(f'    val {nom} = "{" ".join(noir)}" to\n        "{" ".join(accent)}"')
     sortie.append('    val oeil = "M2.5 12C4.5 7.8 8 5.5 12 5.5s7.5 2.3 9.5 6.5c-2 4.2-5.5 6.5-9.5 6.5S4.5 16.2 2.5 12z" to\n'
                   '        "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z"')
+    sortie.append('    val oeil_barre = "M2.5 12C4.5 7.8 8 5.5 12 5.5s7.5 2.3 9.5 6.5c-2 4.2-5.5 6.5-9.5 6.5S4.5 16.2 2.5 12z" to "M4.5 20.5L19.5 3.500"')
+    sortie.append('    val detourer = "M8.500 9a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0 -7 0z M5.500 20.500c0-4 2.500-6 6.500-6s6.500 2 6.500 6" to "M3 7V4.500A1.500 1.500 0 0 1 4.500 3H7M17 3h2.500A1.500 1.500 0 0 1 21 4.500V7M3 11v3M21 11v3"')
     sortie.append('    val envoi = "M12 15V4M8 7.8 12 4l4 3.8" to "M5 12.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.500"')
     sortie.append('    val engrenage = "M10.10 5.16L10.37 2.74L13.63 2.74L13.90 5.16L15.50 5.82L17.39 4.30L19.70 6.61L18.18 8.50L18.84 10.10L21.26 10.37L21.26 13.63L18.84 13.90L18.18 15.50L19.70 17.39L17.39 19.70L15.50 18.18L13.90 18.84L13.63 21.26L10.37 21.26L10.10 18.84L8.50 18.18L6.61 19.70L4.30 17.39L5.82 15.50L5.16 13.90L2.74 13.63L2.74 10.37L5.16 10.10L5.82 8.50L4.30 6.61L6.61 4.30L8.50 5.82z" to "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z"')
     sortie.append('    val montre = "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z M9.5 2.5h5" to "M12 8.5V13l3 2"')

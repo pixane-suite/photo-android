@@ -62,11 +62,11 @@ fun BancEssai(e: Etat, toile: Toile?) {
         Arrangement.spacedBy(8.dp),
     ) {
         Text("BANC D'ESSAI (provisoire)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        for ((nom, tout) in listOf("Lancer les mesures" to true, "Dessin seulement" to false)) Pastille(nom, tout, !enCours && toile != null) {
+        for ((nom, tout) in listOf("Lancer les mesures" to true, "Dessin seulement" to false, "Calques et main" to false)) Pastille(nom, tout, !enCours && toile != null) {
             fil.launch {
                 enCours = true
                 resultat = ""
-                try { Banc(c, e, toile!!, { etape = it }) { resultat = it }.jouer(tout) }
+                try { Banc(c, e, toile!!, { etape = it }) { resultat = it }.jouer(tout, nom == "Calques et main") }
                 catch (x: Exception) { resultat += "\nARRÊT : ${x.message}"; Log.e("PixaneBanc", "arrêt", x) }
                 etape = ""
                 enCours = false
@@ -109,6 +109,71 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         m.recycle()
     }
 
+    /** Plusieurs pointeurs à la fois : (outil, x, y à l'écran). « i » : celui qui arrive ou s'en va. */
+    private fun ensemble(action: Int, d: Long, quand: Long, i: Int, vararg q: Triple<Int, Float, Float>) {
+        val p = Array(q.size) { n -> MotionEvent.PointerProperties().apply { id = n; toolType = q[n].first } }
+        val c = Array(q.size) { n -> MotionEvent.PointerCoords().apply { x = q[n].second; y = q[n].third; pressure = 0.5f; size = 0.1f } }
+        val m = MotionEvent.obtain(d, quand, action or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), q.size, p, c, 0, 0, 1f, 1f, 0, 0, 0x4002, 0)
+        t.dispatchTouchEvent(m)
+        m.recycle()
+    }
+
+    /** La main posée ne déplace pas la page ; deux doigts, si. Heures données aux gestes : pas besoin d'attendre. */
+    private fun paume() {
+        val doigt = MotionEvent.TOOL_TYPE_FINGER; val stylet = MotionEvent.TOOL_TYPE_STYLUS
+        e.onglet = Onglet.DESSIN; e.outil = Outil.DESSIN
+        val (x, y) = t.versEcran(0.5f, 0.5f).let { it[0] to it[1] }
+        var d = SystemClock.uptimeMillis()
+        ensemble(MotionEvent.ACTION_DOWN, d, d, 0, Triple(stylet, x, y)); ensemble(MotionEvent.ACTION_UP, d, d + 5, 0, Triple(stylet, x, y)) // un stylet a servi
+        val image = copie(); val vue = t.vue()
+        d += 5000 // longtemps après : la main arrive avant la pointe
+        ensemble(MotionEvent.ACTION_DOWN, d, d, 0, Triple(doigt, x + 200, y + 200))
+        for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + 20L * k, 0, Triple(doigt, x + 200 + 30 * k, y + 200))
+        verifier("main posée seule : la page ne bouge pas", t.vue() == vue && copie().sameAs(image))
+        ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 120, 1, Triple(doigt, x + 350, y + 200), Triple(stylet, x, y))
+        for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + 120 + 20L * k, 0, Triple(doigt, x + 350 + 10 * k, y + 200), Triple(stylet, x + 20 * k, y))
+        ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 240, 1, Triple(doigt, x + 400, y + 200), Triple(stylet, x + 100, y))
+        for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + 240 + 20L * k, 0, Triple(doigt, x + 400 + 30 * k, y + 200))
+        ensemble(MotionEvent.ACTION_UP, d, d + 360, 0, Triple(doigt, x + 550, y + 200))
+        verifier("le stylet dessine, la page reste", t.vue() == vue && !copie().sameAs(image))
+        e.annuler()
+        fun deux(ecart: Int, retard: Long, pas: Int) { // deux contacts qui glissent ensemble
+            ensemble(MotionEvent.ACTION_DOWN, d, d, 0, Triple(doigt, x, y + 200)); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + retard, 1, Triple(doigt, x, y + 200), Triple(doigt, x + ecart, y + 200))
+            for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + retard + 20L * k, 0, Triple(doigt, x + pas * k, y + 200), Triple(doigt, x + ecart + pas * k, y + 200))
+        }
+        fun lever(ecart: Int) { ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 1400, 1, Triple(doigt, x, y + 200), Triple(doigt, x + ecart, y + 200)); ensemble(MotionEvent.ACTION_UP, d, d + 1410, 0, Triple(doigt, x, y + 200)) }
+        val loin = (200 * c.resources.displayMetrics.density).toInt()
+        for ((quoi, g) in listOf("serrés" to Triple(loin / 4, 10L, 20), "posés l'un après l'autre" to Triple(loin, 600L, 20), "qui tremblent" to Triple(loin, 10L, 2))) {
+            d += 5000; deux(g.first, g.second, g.third)
+            verifier("contacts $quoi : la page ne bouge pas", t.vue() == vue)
+            lever(g.first)
+        }
+        val reglages = Reglages(c)
+        d += 5000; reglages[Reglages.Entree.IMAGE] = true; deux(loin, 10, 40)
+        verifier("image bloquée : deux doigts ne la déplacent pas", t.vue() == vue)
+        lever(loin); reglages[Reglages.Entree.IMAGE] = false
+        d += 5000 // deux points écartés qui bougent, puis la pointe : la page revient
+        deux(loin, 10, 40)
+        val partie = t.vue() != vue
+        ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 150, 2, Triple(doigt, x + 100, y + 200), Triple(doigt, x + 250, y + 200), Triple(stylet, x, y))
+        verifier("deux points de la main, puis la pointe : page remise", partie && t.vue() == vue)
+        ensemble(MotionEvent.ACTION_CANCEL, d, d + 160, 0, Triple(doigt, x + 100, y + 200), Triple(doigt, x + 250, y + 200), Triple(stylet, x, y))
+        d += 5000
+        deux(loin, 10, 40); lever(loin)
+        verifier("deux doigts déplacent toujours (%.0f)".format(t.vue()[0] - vue[0]), t.vue()[0] - vue[0] > 100)
+        d += 5000 // tourner : le centre et l'écart ne changent pas
+        val avantTour = angle()
+        fun tour(a: Float) = arrayOf(Triple(doigt, x - 300 * cos(a), y - 300 * sin(a)), Triple(doigt, x + 300 * cos(a), y + 300 * sin(a)))
+        ensemble(MotionEvent.ACTION_DOWN, d, d, 0, tour(0f)[0])
+        ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 20, 1, *tour(0f))
+        for (k in 1..30) ensemble(MotionEvent.ACTION_MOVE, d, d + 20 + k * 16L, 0, *tour(k / 30f * PI.toFloat() / 6))
+        ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 520, 1, *tour(PI.toFloat() / 6))
+        ensemble(MotionEvent.ACTION_UP, d, d + 530, 0, tour(PI.toFloat() / 6)[0])
+        verifier("deux doigts tournent la page (%.0f°)".format(angle() - avantTour), angle() - avantTour in 15f..32f)
+        verifier("dessin intact", copie().sameAs(image))
+        e.ajuster++
+    }
+
     /** Un trait par ces points de la photo (0 à 1), avec une pression qui monte. */
     private suspend fun trait(points: List<Pair<Float, Float>>, outil: Int, duree: Long, boutons: Int = 0) {
         val d = SystemClock.uptimeMillis()
@@ -125,7 +190,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         (0..48).map { val a = 2 * PI * it / 48; (x + rx * cos(a)).toFloat() to (y + ry * sin(a)).toFloat() }
 
     private fun choisis() = e.choix!!.octets().let { v -> v.count { it.toInt() != 0 } * 100f / v.size }
-    private fun copie() = e.image().copy(e.photo!!.config!!, false)
+    private fun copie() = e.image().copy(e.photo!!.config!!, false).apply { setHasAlpha(false) } // toujours opaque : sameAs compare aussi cette marque
 
     /** Plusieurs doigts ; chaque image : la place de chaque doigt à l'écran. */
     private suspend fun doigts(images: List<List<Pair<Float, Float>>>, pause: Long) {
@@ -208,7 +273,52 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         e.retouche = pixane.coeur.Retouche.TAMPON
     }
 
-    suspend fun jouer(tout: Boolean) {
+    /** La main posée, la photo dans la liste des calques, le fond d'un calque et de la photo : essai court. */
+    private suspend fun calquesEtMain(stylet: Int) {
+        paume()
+        e.crayons.brosse = pixane.coeur.Brosse.FEUTRE
+        e.crayons.couleur = 0xD9428C
+        mesurer("Trait") { trait((0..10).map { 0.1f + 0.3f * it / 10 to 0.2f }, stylet, 200) }
+        val fini = copie()
+        e.onglet = Onglet.DESSIN
+        val couches = e.calques.size
+        fun blanc(x: Float, y: Float) = e.image().getPixel((x * e.photo!!.width).toInt(), (y * e.photo!!.height).toInt()) == -1
+        e.changerPhotoVue()
+        verifier("photo cachée", !e.photoVue && blanc(0.02f, 0.02f) && !copie().sameAs(fini))
+        e.sauver(); withContext(Dispatchers.IO) { e.sauvegarde.attendre() }
+        mesurer("Rouvrir, photo cachée") { e.ouvrirDessin(e.sauvegarde.dossier!!) }
+        verifier("toujours cachée", !e.photoVue && blanc(0.02f, 0.02f))
+        e.changerPhotoVue()
+        verifier("photo montrée", copie().sameAs(fini))
+        e.supprimerPhoto()
+        verifier("photo supprimée, calques gardés", e.papier != null && e.calques.size == couches && blanc(0.02f, 0.02f))
+        e.annuler()
+        verifier("photo revenue", e.papier == null && copie().sameAs(fini))
+        mesurer("Photo en calque") { e.photoEnCalque() }
+        verifier("même image, un calque de plus", e.calques.size == couches + 1 && e.actif == 0 && e.papier != null && copie().sameAs(fini))
+        val numero = e.calques[0].numero
+        mesurer("Regarder ce calque") { e.commencerFond(numero) }
+        verifier("onglet IA, ce calque", e.onglet == Onglet.IA && e.cible == numero)
+        mesurer("Choisir le sujet") { e.choisir(listOf(pixane.coeur.Point(0.44f, 0.55f, 1)), false) }
+        verifier("sujet choisi", e.aChoix)
+        mesurer("Supprimer le fond (calque)") { e.supprimerFond() }
+        fun plein() = e.calques[0].dessin.let { d -> d.lire(0, 0, d.l, d.h).count { it ushr 24 > 128 } / (d.l.toFloat() * d.h) }
+        val reste = plein()
+        verifier("fond parti, sujet gardé (%.0f %%)".format(reste * 100), reste > 0.005f && reste < 0.95f && e.onglet == Onglet.DESSIN && !e.aChoix)
+        e.annuler()
+        verifier("fond revenu", copie().sameAs(fini))
+        e.annuler() // le choix
+        e.annuler()
+        verifier("photo de nouveau dessous", e.papier == null && e.calques.size == couches && copie().sameAs(fini))
+        mesurer("Regarder la photo") { e.commencerFond(null) }
+        mesurer("Choisir le sujet") { e.choisir(listOf(pixane.coeur.Point(0.44f, 0.55f, 1)), false) }
+        mesurer("Supprimer le fond (photo)") { e.supprimerFond() }
+        verifier("pareil depuis la photo (%.0f %%)".format(plein() * 100), e.papier != null && e.calques.size == couches + 1 && abs(plein() - reste) < 0.02f)
+        e.annuler()
+        verifier("tout revenu", e.papier == null && copie().sameAs(fini))
+    }
+
+    suspend fun jouer(tout: Boolean, court: Boolean = false) {
         val doigt = MotionEvent.TOOL_TYPE_FINGER
         val stylet = MotionEvent.TOOL_TYPE_STYLUS
         val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
@@ -219,6 +329,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         val fichier = File(c.cacheDir, "banc.jpg")
         c.assets.open("banc.jpg").use { i -> fichier.outputStream().use { i.copyTo(it) } }
         mesurer("Ouvrir") { e.ouvrir(Uri.fromFile(fichier)) }
+        if (court) { calquesEtMain(stylet); noter(if (erreurs == 0) "FINI : 0 erreur" else "FINI : $erreurs ERREUR(S)"); return }
         photo(stylet)
         mesurer("Rouvrir la photo") { e.ouvrir(Uri.fromFile(fichier)) }
         if (tout) {
@@ -452,6 +563,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("dessin effacé", !copie().sameAs(fini))
         e.annuler()
         verifier("dessin retrouvé", copie().sameAs(fini))
+        if (tout) calquesEtMain(stylet)
         if (tout) {
         e.onglet = Onglet.IA
 

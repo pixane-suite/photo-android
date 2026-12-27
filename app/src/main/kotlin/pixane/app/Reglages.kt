@@ -53,7 +53,7 @@ class Reglages(c: Context) {
         DOIGT(R.string.e_doigt, R.string.e_doigt_aide), SOURIS(R.string.e_souris, R.string.e_souris_aide),
         PAVE(R.string.e_pave, R.string.e_pave_aide), CLAVIER(R.string.e_clavier, R.string.e_clavier_aide),
         GESTES(R.string.e_gestes, R.string.e_gestes_aide),
-        PAGE(R.string.e_page, R.string.e_page_aide, false), ECRAN(R.string.e_ecran, R.string.e_ecran_aide, false),
+        IMAGE(R.string.e_image, R.string.e_image_aide, false), PAGE(R.string.e_page, R.string.e_page_aide, false), ECRAN(R.string.e_ecran, R.string.e_ecran_aide, false),
     }
 
     /** Couleurs au choix, pour le thème clair puis sombre : la surface des boutons, et le trait (icônes, petits textes) qui doit rester lisible. */
