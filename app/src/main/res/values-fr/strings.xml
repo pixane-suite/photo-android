@@ -268,6 +268,7 @@
     <string name="c_photo">Photo</string>
     <string name="photo_supprimer">Supprimer la photo</string>
     <string name="photo_supprimee">Photo supprimée, les calques restent. « Annuler » la fait revenir.</string>
+    <string name="photo_opacite">Opacité de la photo</string>
     <string name="photo_en_calque">Faire de la photo un calque</string>
     <string name="photo_calque">La photo est maintenant un calque : on peut la déplacer, la gommer ou la rendre transparente.</string>
     <string name="photo_revue">La photo est de nouveau visible : ces outils la changent.</string>

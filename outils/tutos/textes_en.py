@@ -245,7 +245,7 @@ A **layer** is a transparent sheet laid over the image. You draw on the selected
 - Touch **Layers** (**1**), then **+** (**2**) to add one.
 - Touch a layer to work on it. The **eye** (**3**) hides or shows it.
 - The arrows move it up or down; the other buttons duplicate it or merge it with the one below.
-- **Layer opacity** (**4**) makes it more or less transparent.
+- **Layer opacity** (**4**) makes it more or less transparent, even an inserted image that still has its frame. **Photo opacity** does the same for the open photo: pale, it serves as a model to trace.
 
 ## A good habit
 

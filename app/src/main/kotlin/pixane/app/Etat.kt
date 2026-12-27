@@ -75,6 +75,8 @@ class Etat(private val c: Context) {
     var aDessin by mutableStateOf(false); private set
     var papier by mutableStateOf<Int?>(null); private set // couleur de la page ; null : une photo
     var marquePhoto = 0; private set // change avec les points de la photo
+    var photoOpacite by mutableStateOf(1f); private set
+    var photoOpaciteVue by mutableStateOf<Float?>(null) // pendant que son curseur glisse
     var photoVue by mutableStateOf(true); private set // l'œil de la photo, dans la liste des calques ; cachée : une feuille blanche
     var cible by mutableStateOf<Int?>(null); private set // calque (son numéro) dont on supprime le fond ; null : la photo
     var fondVoulu by mutableStateOf(false); private set // « Supprimer le fond… » a été demandé : la consigne reste à l'écran
@@ -183,9 +185,12 @@ class Etat(private val c: Context) {
 
     /** Ce que l'on voit : la photo avec son dessin. Sans dessin, la photo elle-même. */
     fun image(): Bitmap = photo!!.let {
-        if (photoVue && calques.all { x -> x.dessin.vide() }) it
-        else (if (photoVue) it.copy(Bitmap.Config.ARGB_8888, true) else feuille(it.width, it.height)).also { b -> peindre(calques, Canvas(b)) }
+        if (photoVue && photoOpacite == 1f && calques.all { x -> x.dessin.vide() }) it
+        else (if (photoVue && photoOpacite == 1f) it.copy(Bitmap.Config.ARGB_8888, true) else feuille(it.width, it.height)).also { b -> Canvas(b).let { t -> if (photoOpacite < 1f) poserPhoto(t); peindre(calques, t) } }
     }
+
+    /** La photo, plus ou moins transparente. */
+    private fun poserPhoto(t: Canvas) { if (photoVue) t.drawBitmap(photo!!, 0f, 0f, voilePhoto(photoOpacite)) }
 
     private fun feuille(l: Int, h: Int) = Bitmap.createBitmap(l, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
 
@@ -194,7 +199,8 @@ class Etat(private val c: Context) {
         val b = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         val t = Canvas(b)
         t.translate(-x.toFloat(), -y.toFloat())
-        if (photoVue) t.drawBitmap(photo!!, 0f, 0f, null) else t.drawColor(android.graphics.Color.WHITE)
+        t.drawColor(android.graphics.Color.WHITE)
+        poserPhoto(t)
         peindre(calques, t)
         return b.getPixel(0, 0) and 0xFFFFFF
     }
@@ -223,7 +229,7 @@ class Etat(private val c: Context) {
         val b = photo
         if (!aGarder || b == null) return
         aGarder = false
-        sauvegarde.garder(b, marquePhoto, papier, calques, actif, photoVue) { ecran.post { sauvegarde.recommencer(); aGarder = true; message = texte(R.string.pas_garde) } }
+        sauvegarde.garder(b, marquePhoto, papier, calques, actif, photoVue, photoOpacite) { ecran.post { sauvegarde.recommencer(); aGarder = true; message = texte(R.string.pas_garde) } }
     }
 
     fun ouvrirDessin(d: File) = lancer(R.string.ouverture) {
@@ -324,7 +330,7 @@ class Etat(private val c: Context) {
             texteMis = null; oublierReglage(); source = null; chercheSource = true
             photo = b; origine = copie; choix = m; aChoix = false; modifie = false
             papier = feuille
-            photoVue = lu?.photoVue ?: true; cible = null; fondVoulu = false
+            photoVue = lu?.photoVue ?: true; photoOpacite = lu?.photoOpacite ?: 1f; cible = null; fondVoulu = false
             marquePhoto++
             aGarder = false
             if (lu != null) { mettreCalques(lu.calques, lu.actif); sauvegarde.reprendre(d!!, lu, marquePhoto) }
@@ -403,7 +409,7 @@ class Etat(private val c: Context) {
         val (l, h) = Masque.taille(g.width, g.height)
         val m = Bitmap.createBitmap(l, h, Bitmap.Config.ALPHA_8)
         ia.oublier()
-        surEcran { garder(pasEntier(photo!!, choix!!, aChoix)); photo = g; choix = m; aChoix = false; papier = null; photoVue = true; marquePhoto++; calqueNeuf(g); change(); ajuster++ }
+        surEcran { garder(pasEntier(photo!!, choix!!, aChoix)); photo = g; choix = m; aChoix = false; papier = null; photoVue = true; photoOpacite = 1f; marquePhoto++; calqueNeuf(g); change(); ajuster++ }
         null
     }
 
@@ -445,7 +451,7 @@ class Etat(private val c: Context) {
 
     fun enregistrer(png: Boolean, sansPapier: Boolean = false) = lancer(R.string.enregistre) {
         val nom = "Pixane_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
-        val b = if (sansPapier) photo!!.let { Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888) }.also { peindre(calques, Canvas(it)) } else image()
+        val b = if (sansPapier) photo!!.let { Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888) }.also { Canvas(it).let { t -> if (papier == null) poserPhoto(t); peindre(calques, t) } } else image()
         enregistrerPhoto(c, b, nom, png)
         ecran.post { modifie = false }
         texte(R.string.enregistree)
@@ -528,7 +534,19 @@ class Etat(private val c: Context) {
         remplacer(calques.toMutableList().apply { removeAt(actif); set(actif - 1, bas.copy(dessin = d)) }, actif - 1)
     }
     /** Le curseur d'opacité est lâché. */
-    fun garderOpacite() { val v = opaciteVue ?: return; opaciteVue = null; if (calques.getOrNull(actif)?.opacite != v) changerCalque(actif) { it.copy(opacite = v) } }
+    fun garderOpacite() {
+        val v = opaciteVue ?: return
+        opaciteVue = null
+        if (!libre() || calques[actif].opacite == v) return
+        if (flottant == null) changerCalque(actif) { it.copy(opacite = v) }
+        else { garder(pasCalques(calques, actif)); mettreCalques(calques.toMutableList().apply { set(actif, this[actif].copy(opacite = v)) }, actif); dessine() } // l'image pas encore posée garde son cadre
+    }
+    fun garderPhotoOpacite() {
+        val v = photoOpaciteVue ?: return
+        photoOpaciteVue = null
+        if (libre() && papier == null && v != photoOpacite) { garder(pasPhotoOpacite(photoOpacite)); photoOpacite = v; change(); version++ }
+    }
+    private fun pasPhotoOpacite(v: Float): Pas = Pas(false, 1, true) { val ici = photoOpacite; photoOpacite = v; pasPhotoOpacite(ici) }
 
     /** Les calques tels que vus à l'écran. */
     fun calquesVus() = opaciteVue.let { v -> if (v == null) calques else calques.mapIndexed { n, c -> if (n == actif) c.copy(opacite = v) else c } }
@@ -545,7 +563,7 @@ class Etat(private val c: Context) {
         val p = photo!!; val m = choix!!
         garder(pasEntier(p, m, aChoix))
         photo = feuille(p.width, p.height); choix = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ALPHA_8); aChoix = false
-        papier = 0xFFFFFF; photoVue = true; source = null; chercheSource = true
+        papier = 0xFFFFFF; photoVue = true; photoOpacite = 1f; source = null; chercheSource = true
         mettreCalques(autres, n)
         marquePhoto++; regardee = -1
         change(true); version++
@@ -559,7 +577,7 @@ class Etat(private val c: Context) {
         lancer(R.string.applique) {
             val p = photo!!
             val d = Dessin(p.width, p.height).apply { peindre(0, 0, l, h) { it.drawBitmap(p, 0f, 0f, null) } }
-            surEcran { sansPhoto(listOf(Calque(numeroLibre(), d, photoVue)) + calques, 0) }
+            surEcran { sansPhoto(listOf(Calque(numeroLibre(), d, photoVue, photoOpacite)) + calques, 0) }
             texte(R.string.photo_calque)
         }
     }
@@ -594,7 +612,7 @@ class Etat(private val c: Context) {
             d.alleger()
             ia.oublier()
             surEcran {
-                if (n == null) sansPhoto(listOf(Calque(numeroLibre(), d)) + calques, 0)
+                if (n == null) sansPhoto(listOf(Calque(numeroLibre(), d, opacite = photoOpacite)) + calques, 0)
                 else {
                     val i = calques.indexOfFirst { it.numero == n }
                     remplacer(calques.toMutableList().apply { set(i, this[i].copy(dessin = d)) }, i)
@@ -905,10 +923,10 @@ class Etat(private val c: Context) {
 
     private fun pasCarreaux(d: Dessin, m: Map<Int, Bitmap?>): Pas = Pas(false, modifie = true) { pasCarreaux(d, d.remettre(m)) }
 
-    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, l: List<Calque> = calques, n: Int = actif, feuille: Int? = papier, o: Bitmap? = origine, vue: Boolean = photoVue): Pas = Pas(true, images = b.allocationByteCount.toLong()) {
+    private fun pasEntier(b: Bitmap, m: Bitmap, a: Boolean, l: List<Calque> = calques, n: Int = actif, feuille: Int? = papier, o: Bitmap? = origine, vue: Boolean = photoVue, op: Float = photoOpacite): Pas = Pas(true, images = b.allocationByteCount.toLong()) {
         val inverse = pasEntier(photo!!, choix!!, aChoix)
         val forme = b.width != photo!!.width || b.height != photo!!.height
-        photo = b; origine = o; choix = m; aChoix = a; papier = feuille; photoVue = vue; mettreCalques(l, n); marquePhoto++; cadrer(); if (forme) ajuster++
+        photo = b; origine = o; choix = m; aChoix = a; papier = feuille; photoVue = vue; photoOpacite = op; mettreCalques(l, n); marquePhoto++; cadrer(); if (forme) ajuster++
         inverse
     }
 

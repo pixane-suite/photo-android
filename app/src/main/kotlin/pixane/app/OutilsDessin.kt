@@ -90,7 +90,7 @@ data class Flottant(val image: Bitmap, val x: Float, val y: Float, val echelle: 
         postRotate(angle)
         postTranslate(x, y)
     }
-    fun dessiner(c: Toile2) = c.drawBitmap(image, matrice(), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    fun dessiner(c: Toile2, p: Paint = Paint(Paint.FILTER_BITMAP_FLAG)) = c.drawBitmap(image, matrice(), p.apply { isAntiAlias = true })
 
     /** Un point par rapport au centre, en moitiés de l'image : (1, 1) = coin en bas à droite, l'image droite. */
     fun place(u: Float, v: Float): FloatArray {

@@ -47,6 +47,8 @@ data class Calque(
     fun pinceau() = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (opacite * 255).roundToInt(); blendMode = melange.mode }
 }
 
+fun voilePhoto(o: Float) = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (o * 255).roundToInt() }
+
 val PAPIERS = listOf(0xFFFFFF, 0xFBF6E9, 0xF1E3C6, 0xD9C3A0, 0xC9CED6, 0x2A2F38, 0x000000)
 
 @Composable
@@ -100,6 +102,11 @@ fun PanneauCalques(e: Etat) {
                 Bouton(if (e.photoVue) Traces.oeil else Traces.oeil_barre, "${stringResource(if (e.photoVue) R.string.c_masquer else R.string.c_montrer)} : $nom", libre) { e.changerPhotoVue() }
             }
         }
+        val o = e.photoOpaciteVue ?: e.photoOpacite
+        DisposableEffect(e) { onDispose { e.photoOpaciteVue = null } }
+        Text("${stringResource(R.string.photo_opacite)} : ${(o * 100).roundToInt()} %", fontSize = 14.sp)
+        Slider(o, { if (libre) e.photoOpaciteVue = it }, valueRange = 0.05f..1f, onValueChangeFinished = { e.garderPhotoOpacite() },
+            colors = SliderDefaults.colors(thumbColor = k.accent, activeTrackColor = k.accent))
         Pastille(stringResource(R.string.photo_en_calque), false, libre && liste.size < e.calquesMax) { e.photoEnCalque() }
         Pastille(stringResource(R.string.fond_photo), false, libre && liste.size < e.calquesMax) { e.commencerFond(null) }
     }
@@ -118,7 +125,7 @@ fun PanneauCalques(e: Etat) {
     Pastille(stringResource(R.string.fond_calque), false, libre && !c.dessin.vide() && c.visible) { e.commencerFond(c.numero) }
     val opacite = e.opaciteVue ?: c.opacite // pendant qu'on glisse : le dessin suit tout de suite ; une seule étape pour Annuler, au lâcher
     DisposableEffect(e.calques, i) { onDispose { e.opaciteVue = null } }
-    Text("${stringResource(R.string.c_opacite)} : ${(opacite * 100).roundToInt()} %", fontSize = 14.sp)
+    Text("${stringResource(R.string.c_opacite)} ${c.numero} : ${(opacite * 100).roundToInt()} %", fontSize = 14.sp)
     Slider(opacite, { if (libre) e.opaciteVue = it }, valueRange = 0.05f..1f, onValueChangeFinished = { e.garderOpacite() },
         colors = SliderDefaults.colors(thumbColor = k.accent, activeTrackColor = k.accent))
     Text(stringResource(R.string.melange), fontSize = 14.sp)

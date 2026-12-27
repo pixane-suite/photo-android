@@ -20,5 +20,6 @@ Ce qui a changé depuis la dernière version publiée. Le numéro ne change que 
 
 - **La photo ouverte est dans la liste des calques** : la cacher (œil), la supprimer (poubelle) ou en faire un calque (avant : impossible).
 - **La main posée pour écrire ne déplace plus l'image** (elle arrive souvent avant la pointe du stylet) ; réglage « Bloquer l'image pendant le dessin ».
+- **Opacité de la photo** ; l'opacité d'une image insérée se voit tout de suite, avant de la poser.
 - Un calque caché a un œil barré.
 - Opacité d'un calque : le dessin suit pendant que le curseur glisse (avant : seulement au lâcher).

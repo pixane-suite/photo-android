@@ -282,6 +282,7 @@ TEXTES = [  # nom, anglais, français
     ("c_photo", "Photo", "Photo"),
     ("photo_supprimer", "Delete the photo", "Supprimer la photo"),
     ("photo_supprimee", "Photo deleted, layers kept. Undo brings it back.", "Photo supprimée, les calques restent. « Annuler » la fait revenir."),
+    ("photo_opacite", "Photo opacity", "Opacité de la photo"),
     ("photo_en_calque", "Make the photo a layer", "Faire de la photo un calque"),
     ("photo_calque", "The photo is now a layer: move it, erase it or make it see-through.", "La photo est maintenant un calque : on peut la déplacer, la gommer ou la rendre transparente."),
     ("photo_revue", "The photo is shown again: these tools change it.", "La photo est de nouveau visible : ces outils la changent."),

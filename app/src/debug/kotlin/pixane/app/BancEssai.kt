@@ -1,5 +1,6 @@
 package pixane.app
 
+import android.graphics.Bitmap
 import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
@@ -290,6 +291,39 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("toujours cachée", !e.photoVue && blanc(0.02f, 0.02f))
         e.changerPhotoVue()
         verifier("photo montrée", copie().sameAs(fini))
+        // l'opacité : la photo, chaque calque, l'image pas encore posée
+        fun ecran() = Bitmap.createBitmap(t.width, t.height, Bitmap.Config.ARGB_8888).also { t.draw(android.graphics.Canvas(it)) }
+        fun clarte(x: Float, y: Float) = ecran().let { b -> val q = t.versEcran(x, y); b.getPixel(q[0].toInt(), q[1].toInt()).let { p -> ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3 } }
+        val sombre = clarte(0.8f, 0.8f)
+        e.photoOpaciteVue = 0.3f
+        verifier("photo : le curseur se voit en glissant ($sombre, ${clarte(0.8f, 0.8f)})", clarte(0.8f, 0.8f) > sombre + 80)
+        e.garderPhotoOpacite()
+        val pale = copie()
+        verifier("photo pâle dans l'image finale", e.photoOpacite == 0.3f && !pale.sameAs(fini))
+        e.sauver(); withContext(Dispatchers.IO) { e.sauvegarde.attendre() }
+        e.ouvrirDessin(e.sauvegarde.dossier!!); while (e.occupe != null) delay(20)
+        verifier("opacité de la photo retrouvée", abs(e.photoOpacite - 0.3f) < 0.001f && copie().sameAs(pale))
+        mesurer("Photo pâle en calque") { e.photoEnCalque() }
+        verifier("le calque garde l'opacité", abs(e.calques[0].opacite - 0.3f) < 0.001f)
+        e.annuler()
+        e.photoOpaciteVue = 1f; e.garderPhotoOpacite()
+        verifier("photo de nouveau entière", copie().sameAs(fini))
+        mesurer("Insérer une image") { e.insererImage(Uri.fromFile(File(c.cacheDir, "banc.jpg"))) }
+        val avantOp = clarte(0.5f, 0.75f); val pris = e.flottant!!
+        e.actif.let { n -> verifier("image avec son cadre, sur son calque", e.calques.size == couches + 1 && n > 0) }
+        e.flottant = pris.copy(image = Bitmap.createBitmap(pris.image.width, pris.image.height, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) })
+        val blanche = clarte(0.5f, 0.75f)
+        e.opaciteVue = 0.2f
+        val faible = clarte(0.5f, 0.75f)
+        verifier("image insérée : le curseur se voit ($avantOp, $blanche, $faible)", blanche > 240 && faible < blanche - 60)
+        e.garderOpacite()
+        verifier("elle garde son cadre", e.flottant != null && abs(clarte(0.5f, 0.75f) - faible) < 3)
+        e.poserFlottant()
+        verifier("posée : pareil", e.flottant == null && abs(clarte(0.5f, 0.75f) - faible) < 3)
+        e.opaciteVue = 0.6f; e.garderOpacite()
+        verifier("calque : l'opacité change encore", clarte(0.5f, 0.75f) > faible + 40)
+        repeat(4) { e.annuler() }
+        verifier("tout annulé", e.calques.size == couches && copie().sameAs(fini))
         e.supprimerPhoto()
         verifier("photo supprimée, calques gardés", e.papier != null && e.calques.size == couches && blanc(0.02f, 0.02f))
         e.annuler()

@@ -32,6 +32,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -172,12 +173,23 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         c.scale(zoom, zoom)
         e.recadre?.let { c.clipRect(0, 0, b.width, b.height); if (it.angle != 0f) { lisse.isFilterBitmap = true; c.concat(it.redresse(b.width, b.height)) } }
         m.setScale(b.width / v.width.toFloat(), b.height / v.height.toFloat())
-        if (voirAvant || e.photoVue) c.drawBitmap(v, m, lisse) else { plein.color = Color.WHITE; plein.alpha = 255; c.drawRect(0f, 0f, b.width.toFloat(), b.height.toFloat(), plein) }
-        if (!voirAvant) e.voile?.dessiner(c, lisse)
-        if (!voirAvant && ((crayon != null && e.voile == null) || e.aDessin)) { // le trait en cours est déjà dans son calque
+        val fort = if (voirAvant) 1f else if (e.photoVue) e.photoOpaciteVue ?: e.photoOpacite else 0f
+        if (fort < 1f) { plein.color = Color.WHITE; plein.alpha = 255; c.drawRect(0f, 0f, b.width.toFloat(), b.height.toFloat(), plein) }
+        if (fort > 0f) {
+            if (fort < 1f) c.saveLayerAlpha(0f, 0f, b.width.toFloat(), b.height.toFloat(), (fort * 255).roundToInt()) else c.save()
+            c.drawBitmap(v, m, lisse)
+            if (!voirAvant) e.voile?.dessiner(c, lisse) // la retouche en cours fait partie de la photo
+            c.restore()
+        }
+        if (!voirAvant && ((crayon != null && e.voile == null) || e.aDessin || e.flottant != null)) { // le trait en cours est déjà dans son calque
             c.save()
             c.clipRect(0, 0, b.width, b.height)
-            peindre(e.calquesVus(), c)
+            val tous = e.calquesVus()
+            val f = e.flottant
+            if (f == null) peindre(tous, c)
+            else { // l'image pas encore posée se voit déjà comme son calque : même place, même opacité, même mélange
+                peindre(tous.take(e.actif + 1), c); f.dessiner(c, tous[e.actif].pinceau()); peindre(tous.drop(e.actif + 1), c)
+            }
             c.restore()
         }
         val k = e.choix
@@ -187,7 +199,6 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             m.setScale(b.width / k.width.toFloat(), b.height / k.height.toFloat())
             c.drawBitmap(k, m, voile)
         }
-        if (!voirAvant) e.flottant?.let { c.save(); c.clipRect(0, 0, b.width, b.height); it.dessiner(c); c.restore() }
         e.texteMis?.dessiner(c)
         c.restore() // à partir d'ici : en points de l'écran
         e.recadre?.let { r ->

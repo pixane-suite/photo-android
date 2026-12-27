@@ -165,7 +165,7 @@ Le nom d'un bouton s'affiche en gardant le doigt dessus, ou en passant la souris
 - **Gomme**, **Estompe**, **Remplir** (avec tolérance), **Formes** (ligne, courbe à tirer, flèche, rectangle, ovale, triangle), **Sélection**
   (déplacer, agrandir, tourner, copier, retourner), **Insérer une image**, **Pipette**.
 - **Symétrie** : gauche / droite, haut / bas, quatre, rosace.
-- **Calques** : opacité, mélanges Normal, Multiplier, Éclaircir et Incruster, « Ne peindre que sur le déjà peint ».
+- **Calques** : opacité (de chaque calque et de la photo), mélanges Normal, Multiplier, Éclaircir et Incruster, « Ne peindre que sur le déjà peint ».
 - **La photo** est dans la liste des calques : la cacher, la supprimer, en faire un calque. Le dessin ne la change jamais.
 
 ### Onglet IA

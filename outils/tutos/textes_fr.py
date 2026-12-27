@@ -247,7 +247,7 @@ Un **calque** est une feuille transparente posée sur l'image. On dessine sur ce
 - Toucher **Calques** (**1**), puis **+** (**2**) pour en ajouter un.
 - Toucher un calque pour y travailler. L'**œil** (**3**) le cache ou le montre.
 - Les flèches le montent ou le descendent ; les autres boutons le copient ou le fusionnent avec celui du dessous.
-- **Opacité du calque** (**4**) le rend plus ou moins transparent.
+- **Opacité du calque** (**4**) le rend plus ou moins transparent, même une image insérée qui a encore son cadre. **Opacité de la photo** fait pareil pour la photo ouverte : pâle, elle sert de modèle à décalquer.
 
 ## Une bonne habitude
 

@@ -268,6 +268,7 @@
     <string name="c_photo">Photo</string>
     <string name="photo_supprimer">Delete the photo</string>
     <string name="photo_supprimee">Photo deleted, layers kept. Undo brings it back.</string>
+    <string name="photo_opacite">Photo opacity</string>
     <string name="photo_en_calque">Make the photo a layer</string>
     <string name="photo_calque">The photo is now a layer: move it, erase it or make it see-through.</string>
     <string name="photo_revue">The photo is shown again: these tools change it.</string>

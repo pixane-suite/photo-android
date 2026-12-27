@@ -202,7 +202,7 @@ fun Ecran(e: Etat) {
                 // lire version, ajuster et outil ici : la toile se redessine quand ils changent
                 AndroidView({ Toile(it, e).also { t -> toile = t } }, Modifier.fillMaxSize()) {
                     it.accent = k.trait.toArgb()
-                    it.contentDescription = "${e.version} ${e.opaciteVue} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.courbe} ${if (e.courbe != null) "${e.crayons.couleur} ${e.crayons.taille(false)} ${e.crayons.opacite(false)}" else ""} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
+                    it.contentDescription = "${e.version} ${e.opaciteVue} ${e.photoOpaciteVue} ${e.ajuster} ${e.outil} ${e.onglet} ${e.texteMis} ${e.flottant} ${e.courbe} ${if (e.courbe != null) "${e.crayons.couleur} ${e.crayons.taille(false)} ${e.crayons.opacite(false)}" else ""} ${e.recadre} ${e.source} ${e.crayons.symetrie}".let { _ -> "photo" }
                     it.prendreClavier()
                     it.invalidate()
                 }
@@ -322,7 +322,7 @@ private fun Boutons(e: Etat, onglets: Boolean, ouvrir: () -> Unit, page: (Int, I
             DropdownMenu(format, { format = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.jpeg)) }, { format = false; e.enregistrer(false) })
                 DropdownMenuItem({ Text(stringResource(R.string.png)) }, { format = false; e.enregistrer(true) })
-                if (e.papier != null || !e.photoVue) DropdownMenuItem({ Text(stringResource(R.string.png_sans_papier)) }, { format = false; e.enregistrer(true, true) })
+                if (e.papier != null || !e.photoVue || e.photoOpacite < 1f) DropdownMenuItem({ Text(stringResource(R.string.png_sans_papier)) }, { format = false; e.enregistrer(true, true) })
             }
         }
         Spacer(Modifier.width(16.dp))

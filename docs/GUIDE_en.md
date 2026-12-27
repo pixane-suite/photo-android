@@ -61,7 +61,7 @@ The name of a button appears when you hold it, or when the mouse passes over it.
 - **Eraser**, **Smudge**, **Fill** (with tolerance), **Shapes** (line, curve to pull, arrow, rectangle, oval, triangle), **Select** (move, enlarge,
   turn, copy, mirror), **Insert an image**, colour picker.
 - **Symmetry**: left / right, top / bottom, four, rosette.
-- **Layers**: opacity, four blending modes, paint only on what is already painted.
+- **Layers**: opacity (of each layer and of the photo), four blending modes, paint only on what is already painted.
 - **The photo** is in the layer list: hide it, delete it, make it a layer. The drawing never changes it.
 
 ## AI tab
