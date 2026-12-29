@@ -21,6 +21,12 @@ Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs w
 
 *Filmed in the app. This boat is entirely imaginary: no photo was used. A script gave the brush strokes (166,000) to the real brushes of Pixane Photo, on three layers; the long parts are sped up, and marked as such. [Watch the large video](https://github.com/pixane-suite/photo-android/releases/download/v0.1.0/Pixane-Photo-Android-voilier.mp4) · [the finished painting](docs/voilier.jpg)*
 
+## A drawing made by hand, with the pen
+
+![A lotus in a crescent moon, surrounded by brambles: the sketch in progress, with the full-screen toolbar](docs/lotus-croquis.webp)
+
+*A drawing in progress, made entirely by my wife in Pixane Photo, on the tablet: first the sketch on one layer (light lines), then the final lines on another layer above it. The finished picture will be added here.*
+
 ## 145 pencils and brushes
 
 ![The stroke of each of the 145 pencils and brushes, by family](docs/images/crayons-en.webp)

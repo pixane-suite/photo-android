@@ -21,6 +21,12 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 *Filmé dans l'application. Ce voilier est entièrement imaginaire : aucune photo n'a servi. Un programme a donné les coups de pinceau (166 000) aux vrais pinceaux de Pixane Photo, sur trois calques ; les longs passages sont accélérés, et c'est indiqué. [Voir la vidéo en grand](https://github.com/pixane-suite/photo-android/releases/download/v0.1.0/Pixane-Photo-Android-voilier.mp4) · [le tableau fini](docs/voilier.jpg)*
 
+## Un dessin à la main, au stylet
+
+![Un lotus dans un croissant de lune, entouré de ronces : le croquis en cours, avec la barre du plein écran](docs/lotus-croquis.webp)
+
+*Dessin en cours, entièrement réalisé par ma femme dans Pixane Photo, sur la tablette : d'abord le croquis sur un calque (en clair), puis les traits définitifs sur un autre, par-dessus. L'image terminée viendra s'ajouter ici.*
+
 ## 145 crayons et pinceaux
 
 ![Le trait de chacun des 145 crayons et pinceaux, par famille](docs/images/crayons-fr.webp)
