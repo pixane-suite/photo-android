@@ -1,6 +1,6 @@
 # Guide to Pixane Photo for Android tablets
 
-*Version 0.1.0 — **first version, still in development**: some features are missing, others may change or have defects.*
+*Version 0.2.0 — **still in development**: some features are missing, others may change or have defects.*
 
 ## Where to start
 

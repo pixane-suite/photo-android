@@ -5,7 +5,7 @@
 Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs with a common look. This is the lighter tablet version of [Pixane Photo for Windows](https://github.com/pixane-suite/photo).
 
 > [!WARNING]
-> **First version (0.1.0), still in development.** It edits, draws and erases objects, but some features are missing and defects surely remain. Tried on a single tablet so far: [your feedback](../../issues) is welcome.
+> **Version 0.2.0, still in development.** It edits, draws and erases objects, but some features are missing and defects surely remain. Tried on a single tablet so far: [your feedback](../../issues) is welcome.
 
 ![A racing car, half photo, half pencil drawing](docs/presentation.jpg)
 
@@ -20,6 +20,12 @@ Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs w
 ![The painting being made in the app: brushes, colours, layers](docs/voilier.webp)
 
 *Filmed in the app. This boat is entirely imaginary: no photo was used. A script gave the brush strokes (166,000) to the real brushes of Pixane Photo, on three layers; the long parts are sped up, and marked as such. [Watch the large video](https://github.com/pixane-suite/photo-android/releases/download/v0.1.0/Pixane-Photo-Android-voilier.mp4) · [the finished painting](docs/voilier.jpg)*
+
+## A drawing made by hand, with the pen
+
+![A lotus in a crescent moon, surrounded by brambles: the sketch in progress, with the full-screen toolbar](docs/lotus-croquis.webp)
+
+*A drawing in progress, made entirely by my wife in Pixane Photo, on the tablet: first the sketch on one layer (light lines), then the final lines on another layer above it. The finished picture will be added here.*
 
 ## 145 pencils and brushes
 
@@ -102,7 +108,7 @@ Welcome to all future users!
 ## Guide
 
 <!-- guide -->
-*Version 0.1.0 — **first version, still in development**: some features are missing, others may change or have defects.*
+*Version 0.2.0 — **still in development**: some features are missing, others may change or have defects.*
 
 ### Where to start
 
