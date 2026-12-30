@@ -119,9 +119,42 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         m.recycle()
     }
 
+    /** Vu de près : le dessin rangé en carreaux doit être le même que d'une seule pièce (pas de trait coupé aux raccords). */
+    private fun raccords() {
+        val g = 600; val z = 8f
+        val trait = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 4f; color = 0xFF2E7D32.toInt() }
+        fun motif(n: android.graphics.Canvas) { for (i in -3..6) { n.drawLine(i * 60f, 200f, i * 60f + 210f, 560f, trait); n.drawLine(200f, i * 60f, 560f, i * 60f + 150f, trait) } }
+        val d = Dessin(g, g); d.peindre(0, 0, g, g) { motif(it) }
+        val entier = Bitmap.createBitmap(g, g, Bitmap.Config.ARGB_8888).also { d.dessiner(android.graphics.Canvas(it), null) } // les mêmes points, d'une pièce
+        val lisse = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        fun vue(angle: Float, f: (android.graphics.Canvas) -> Unit) = Bitmap.createBitmap(900, 900, Bitmap.Config.ARGB_8888).also {
+            android.graphics.Canvas(it).apply { drawColor(-1); translate(450f, 450f); rotate(angle); scale(z, z); translate(-256f, -256f); f(this) }
+        }
+        fun ecart(a: Bitmap, b: Bitmap): Int {
+            val p = IntArray(900 * 900); val q = IntArray(900 * 900); a.getPixels(p, 0, 900, 0, 0, 900, 900); b.getPixels(q, 0, 900, 0, 0, 900, 900)
+            fun de(i: Int) = maxOf(abs((p[i] shr 16 and 255) - (q[i] shr 16 and 255)), abs((p[i] and 255) - (q[i] and 255)))
+            val pire = p.indices.maxByOrNull { de(it) }!!
+            Log.i("PixaneBanc", "  pire point (${pire % 900}, ${pire / 900}), plus de 6 : ${p.indices.count { de(it) > 6 }}")
+            return de(pire)
+        }
+        for (angle in listOf(0f, 17f)) {
+            val juste = vue(angle) { it.drawBitmap(entier, 0f, 0f, lisse) }
+            val avant = ecart(juste, vue(angle) { d.dessiner(it, lisse) }); val apres = ecart(juste, vue(angle) { d.dessiner(it, lisse, true) })
+            verifier("carreaux raccordés de près, page à %.0f° (écart %d, avant %d)".format(angle, apres, avant), apres <= 6 && avant > 40)
+        }
+        // un carreau change : son voisin le sait
+        val rouge = android.graphics.Paint().apply { color = 0xFFFF0000.toInt() }
+        d.peindre(250, 250, 20, 20) { it.drawRect(250f, 250f, 270f, 270f, rouge) }; android.graphics.Canvas(entier).drawRect(250f, 250f, 270f, 270f, rouge)
+        verifier("carreaux raccordés après un nouveau trait", ecart(vue(0f) { it.drawBitmap(entier, 0f, 0f, lisse) }, vue(0f) { d.dessiner(it, lisse, true) }) <= 6)
+        val n = vue(0f) { d.dessiner(it, lisse, true) }; val t0 = SystemClock.elapsedRealtimeNanos()
+        repeat(20) { android.graphics.Canvas(n).apply { scale(1.3f, 1.3f); d.dessiner(this, lisse, true) } }
+        noter("  raccord : %.1f ms par image".format((SystemClock.elapsedRealtimeNanos() - t0) / 20e6))
+    }
+
     /** La main posée ne déplace pas la page ; deux doigts, si. Heures données aux gestes : pas besoin d'attendre. */
     private fun paume() {
         val doigt = MotionEvent.TOOL_TYPE_FINGER; val stylet = MotionEvent.TOOL_TYPE_STYLUS
+        raccords()
         e.onglet = Onglet.DESSIN; e.outil = Outil.DESSIN
         val (x, y) = t.versEcran(0.5f, 0.5f).let { it[0] to it[1] }
         var d = SystemClock.uptimeMillis()

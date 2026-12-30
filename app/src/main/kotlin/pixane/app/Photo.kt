@@ -35,11 +35,11 @@ fun ouvrirPhoto(c: Context, uri: Uri, pointsMax: Int): Bitmap {
 }
 
 /** Toujours un nouveau fichier : la photo d'origine n'est jamais remplacée. */
-fun enregistrerPhoto(c: Context, b: Bitmap, nom: String, png: Boolean): Uri {
+fun enregistrerPhoto(c: Context, b: Bitmap, nom: String, png: Boolean, dossier: String = "Pictures/Pixane"): Uri {
     val v = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, nom + if (png) ".png" else ".jpg")
         put(MediaStore.Images.Media.MIME_TYPE, if (png) "image/png" else "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Pixane")
+        put(MediaStore.Images.Media.RELATIVE_PATH, dossier)
         put(MediaStore.Images.Media.IS_PENDING, 1)
     }
     val r = c.contentResolver

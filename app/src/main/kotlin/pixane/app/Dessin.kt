@@ -2,10 +2,13 @@ package pixane.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,8 +88,54 @@ class Dessin(override val l: Int, override val h: Int) : Image {
         marques[n] = ++compteur
     }
 
-    /** Dans les mesures de la photo. */
-    fun dessiner(c: Canvas, p: Paint?) {
+    // Vu de près : chaque carreau avec un point de ses voisins tout autour. Sans lui, l'agrandissement lissé s'arrête au bord du
+    // carreau et les traits y paraissent coupés. Refait seulement quand le carreau ou un voisin a changé.
+    private class Borde(val s: BitmapShader, val marque: Long)
+    private val bordes = HashMap<Int, Borde>()
+    private val aire = Rect()
+
+    private fun borde(n: Int): Borde? {
+        val cx = n % nx; val cy = n / nx; val ny = carreaux.size / nx
+        var marque = 0L; var utile = false
+        for (y in max(0, cy - 1)..min(ny - 1, cy + 1)) for (x in max(0, cx - 1)..min(nx - 1, cx + 1)) { val i = y * nx + x; marque = max(marque, marques[i]); utile = utile || carreaux[i] != null }
+        if (!utile) { bordes.remove(n); return null }
+        bordes[n]?.let { if (it.marque == marque) return it }
+        val g = COTE + 2
+        val tout = Bitmap.createBitmap(g, g, Bitmap.Config.ARGB_8888) // neuf : l'écran lit peut-être encore l'ancien
+        val c = Canvas(tout)
+        for (y in cy - 1..cy + 1) for (x in cx - 1..cx + 1) {
+            // hors de la page : le bord du carreau est répété, la page ne pâlit pas
+            val vx = x in 0 until nx; val vy = y in 0 until ny
+            val b = carreaux[(if (vy) y else cy) * nx + (if (vx) x else cx)] ?: continue
+            val ox = if (x < cx) 0 else if (x > cx) g - 1 else 1; val oy = if (y < cy) 0 else if (y > cy) g - 1 else 1
+            val lx = if (x == cx) COTE else 1; val ly = if (y == cy) COTE else 1
+            val sx = if (x == cx || (x > cx) == vx) 0 else COTE - 1; val sy = if (y == cy || (y > cy) == vy) 0 else COTE - 1
+            c.drawBitmap(b, Rect(sx, sy, sx + lx, sy + ly), Rect(ox, oy, ox + lx, oy + ly), null)
+        }
+        return Borde(BitmapShader(tout, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP), marque).also { bordes[n] = it }
+    }
+
+    /** Agrandi à l'écran : les carreaux se raccordent sans couture. */
+    private fun dessinerPres(c: Canvas, p: Paint?) {
+        if (!c.getClipBounds(aire)) return
+        val q = Paint(p ?: Paint(Paint.FILTER_BITMAP_FLAG)).apply { isAntiAlias = false; isFilterBitmap = true }
+        val ny = carreaux.size / nx
+        val vus = HashSet<Int>()
+        for (cy in max(0, aire.top / COTE)..min(ny - 1, aire.bottom / COTE)) for (cx in max(0, aire.left / COTE)..min(nx - 1, aire.right / COTE)) {
+            val n = cy * nx + cx
+            vus.add(n)
+            val k = borde(n) ?: continue
+            val x = (cx * COTE).toFloat(); val y = (cy * COTE).toFloat()
+            k.s.setLocalMatrix(Matrix().apply { setTranslate(x - 1, y - 1) })
+            q.shader = k.s
+            c.drawRect(x, y, x + COTE, y + COTE, q)
+        }
+        bordes.keys.retainAll(vus) // la mémoire ne garde que ce qui est à l'écran
+    }
+
+    /** Dans les mesures de la photo ; « pres » : agrandi à l'écran. */
+    fun dessiner(c: Canvas, p: Paint?, pres: Boolean = false) {
+        if (pres) return dessinerPres(c, p)
         for (n in carreaux.indices) c.drawBitmap(carreaux[n] ?: continue, (n % nx * COTE).toFloat(), (n / nx * COTE).toFloat(), p)
     }
 

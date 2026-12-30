@@ -171,6 +171,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (ajusteVu != e.ajuster || lv != width || hv != height) { ajusteVu = e.ajuster; lv = width; hv = height; toute() }
         val v = if (voirAvant) e.origine ?: b else e.apercu ?: b
         lisse.isFilterBitmap = zoom < 4 // très près : voir les vrais points
+        val pres = zoom > 1.2f // agrandi : les carreaux du dessin se raccordent sans couture
         c.save() // à partir d'ici : en points de la photo
         c.translate(dx, dy)
         c.rotate(angle)
@@ -182,7 +183,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (fort > 0f) {
             if (fort < 1f) c.saveLayerAlpha(0f, 0f, b.width.toFloat(), b.height.toFloat(), (fort * 255).roundToInt()) else c.save()
             c.drawBitmap(v, m, lisse)
-            if (!voirAvant) e.voile?.dessiner(c, lisse) // la retouche en cours fait partie de la photo
+            if (!voirAvant) e.voile?.dessiner(c, lisse, pres && zoom < 4) // la retouche en cours fait partie de la photo
             c.restore()
         }
         if (!voirAvant && ((crayon != null && e.voile == null) || e.aDessin || e.flottant != null)) { // le trait en cours est déjà dans son calque
@@ -190,9 +191,9 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             c.clipRect(0, 0, b.width, b.height)
             val tous = e.calquesVus()
             val f = e.flottant
-            if (f == null) peindre(tous, c)
+            if (f == null) peindre(tous, c, pres)
             else { // l'image pas encore posée se voit déjà comme son calque : même place, même opacité, même mélange
-                peindre(tous.take(e.actif + 1), c); f.dessiner(c, tous[e.actif].pinceau()); peindre(tous.drop(e.actif + 1), c)
+                peindre(tous.take(e.actif + 1), c, pres); f.dessiner(c, tous[e.actif].pinceau()); peindre(tous.drop(e.actif + 1), c, pres)
             }
             c.restore()
         }

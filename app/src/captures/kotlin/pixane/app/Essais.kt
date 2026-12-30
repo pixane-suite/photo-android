@@ -39,7 +39,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,8 +51,8 @@ import kotlin.math.sin
 
 /**
  * Provisoire (version d'essai seulement) : bouton « Capture » qui photographie l'application, puis la laisse annoter
- * (cadre, rond, flèche, trait, numéro, texte) avec une remarque. Fichiers : dossier « captures » de l'application, lu
- * depuis le PC par le câble USB.
+ * (cadre, rond, flèche, trait, numéro, texte) avec une remarque. Images : dans la Galerie,
+ * album « Pixane captures ».
  */
 @Composable
 fun Essais(contenu: @Composable () -> Unit) {
@@ -216,36 +215,42 @@ private fun Annoter(b: Bitmap, fermer: () -> Unit) {
     }
 }
 
-private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Annotation>, e: Float, remarque: String): File? = try {
-    val d = File(c.getExternalFilesDir(null), "captures")
-    d.mkdirs()
+/** Une image de plus dans la Galerie (« Pixane captures ») ; la remarque est écrite dessous, elle reste avec l'image. */
+private fun enregistrer(c: android.content.Context, b: Bitmap, formes: List<Annotation>, e: Float, remarque: String): Uri? = try {
     val nom = "capture-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
-    val s = b.copy(Bitmap.Config.ARGB_8888, true)
-    Canvas(s).let { n -> formes.forEach { dessiner(n, it, e) } }
-    File(d, "$nom.png").outputStream().use { check(s.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-    if (remarque.isNotBlank()) File(d, "$nom.txt").writeText(remarque)
-    Toast.makeText(c, "$nom enregistrée", Toast.LENGTH_SHORT).show()
-    File(d, "$nom.png")
+    val marge = (16 * e).toInt()
+    val texte = remarque.trim().takeIf { it.isNotEmpty() }?.let {
+        android.text.StaticLayout.Builder.obtain(it, 0, it.length, android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 20 * e }, b.width - 2 * marge).build()
+    }
+    val s = Bitmap.createBitmap(b.width, b.height + if (texte == null) 0 else texte.height + 2 * marge, Bitmap.Config.ARGB_8888)
+    Canvas(s).let { n ->
+        n.drawColor(Color.WHITE)
+        n.drawBitmap(b, 0f, 0f, null)
+        n.save(); n.clipRect(0, 0, b.width, b.height); formes.forEach { dessiner(n, it, e) }; n.restore()
+        if (texte != null) { n.translate(marge.toFloat(), (b.height + marge).toFloat()); texte.draw(n) }
+    }
+    enregistrerPhoto(c, s, nom, true, DOSSIER).also { Toast.makeText(c, "Dans la Galerie, album « Pixane captures » : $nom", Toast.LENGTH_LONG).show() }
 } catch (x: Exception) {
     Log.e("Pixane", "capture", x)
     Toast.makeText(c, "Pas enregistrée : ${x.message}", Toast.LENGTH_LONG).show()
     null
 }
 
+private const val DOSSIER = "Pictures/Pixane captures"
+
 /** Ouvre l'application de mail, tout rempli : il reste à toucher « Envoyer » (aucun mot de passe dans Pixane). */
-private fun envoyerMail(c: android.content.Context, f: File, adresse: String, remarque: String) {
-    val uri = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".captures", f)
+private fun envoyerMail(c: android.content.Context, uri: Uri, adresse: String, remarque: String) {
     val i = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_EMAIL, arrayOf(adresse))
-        putExtra(Intent.EXTRA_SUBJECT, "Pixane Photo, essai : ${f.nameWithoutExtension}")
+        putExtra(Intent.EXTRA_SUBJECT, "Pixane Photo, essai : capture")
         putExtra(Intent.EXTRA_TEXT, remarque + "\n\n${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newRawUri(f.name, uri)
+        clipData = ClipData.newRawUri("capture", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) // seulement les applications de mail
     }
     try { c.startActivity(i) } catch (_: ActivityNotFoundException) {
-        Toast.makeText(c, "Aucune application de mail ici : la capture est gardée sur l'appareil.", Toast.LENGTH_LONG).show()
+        Toast.makeText(c, "Aucune application de mail ici : la capture est dans la Galerie, album « Pixane captures ».", Toast.LENGTH_LONG).show()
     }
 }

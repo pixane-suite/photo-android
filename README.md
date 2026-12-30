@@ -5,7 +5,7 @@
 Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logiciels gratuits qui se ressemblent. C'est la version tablette, plus légère, de [Pixane Photo pour Windows](https://github.com/pixane-suite/photo).
 
 > [!WARNING]
-> **Version 0.2.0, en cours de développement.** Elle retouche, dessine et efface des objets, mais des fonctions manquent encore et il reste sûrement des défauts. Essayée sur une seule tablette pour l'instant : [vos retours](../../issues) sont les bienvenus.
+> **Version 0.2.1, en cours de développement.** Elle retouche, dessine et efface des objets, mais des fonctions manquent encore et il reste sûrement des défauts. Essayée sur une seule tablette pour l'instant : [vos retours](../../issues) sont les bienvenus.
 
 ![Une voiture de course, moitié photo, moitié dessin au crayon](docs/presentation.jpg)
 
@@ -108,7 +108,7 @@ Bienvenue à tous les futurs utilisateurs !
 ## Guide
 
 <!-- guide -->
-*Version 0.2.0 — **en cours de développement** : des fonctions manquent, d'autres peuvent encore changer ou
+*Version 0.2.1 — **en cours de développement** : des fonctions manquent, d'autres peuvent encore changer ou
 avoir des défauts.*
 
 ### Par où commencer

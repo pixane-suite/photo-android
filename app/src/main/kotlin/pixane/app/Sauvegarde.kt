@@ -151,7 +151,7 @@ class Sauvegarde(c: Context) {
 }
 
 /** Les calques visibles, du dessous au dessus. */
-fun peindre(calques: List<Calque>, c: Canvas) { for (x in calques) if (x.visible) x.dessin.dessiner(c, x.pinceau()) }
+fun peindre(calques: List<Calque>, c: Canvas, pres: Boolean = false) { for (x in calques) if (x.visible) x.dessin.dessiner(c, x.pinceau(), pres) }
 
 @Composable
 fun GrilleDessins(e: Etat, modifier: Modifier, ouvert: () -> Unit) {
