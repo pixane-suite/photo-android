@@ -5,7 +5,7 @@
 Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs with a common look. This is the lighter tablet version of [Pixane Photo for Windows](https://github.com/pixane-suite/photo).
 
 > [!WARNING]
-> **Version 0.2.1, still in development.** It edits, draws and erases objects, but some features are missing and defects surely remain. Tried on a single tablet so far: [your feedback](../../issues) is welcome.
+> **Version 0.2.2, still in development.** It edits, draws and erases objects, but some features are missing and defects surely remain. Tried on a single tablet so far: [your feedback](../../issues) is welcome.
 
 ![A racing car, half photo, half pencil drawing](docs/presentation.jpg)
 
@@ -108,7 +108,7 @@ Welcome to all future users!
 ## Guide
 
 <!-- guide -->
-*Version 0.2.1 — **still in development**: some features are missing, others may change or have defects.*
+*Version 0.2.2 — **still in development**: some features are missing, others may change or have defects.*
 
 ### Where to start
 
