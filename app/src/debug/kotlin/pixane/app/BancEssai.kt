@@ -172,6 +172,31 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         ensemble(MotionEvent.ACTION_UP, d, d + 530, 0, tour(PI.toFloat() / 6)[0])
         verifier("deux doigts tournent la page (%.0f°)".format(angle() - avantTour), angle() - avantTour in 15f..32f)
         verifier("dessin intact", copie().sameAs(image))
+        // agrandir une page toute petite : deux doigts rapprochés qui s'écartent, comme sur la vraie tablette
+        fun pincer(de: Float, vers: Float) {
+            val dp = c.resources.displayMetrics.density
+            fun a(r: Float) = arrayOf(Triple(doigt, x - r * dp / 2, y), Triple(doigt, x + r * dp / 2, y))
+            d += 5000
+            ensemble(MotionEvent.ACTION_DOWN, d, d, 0, a(de)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 20, 1, *a(de))
+            for (k in 1..20) ensemble(MotionEvent.ACTION_MOVE, d, d + 20 + k * 16L, 0, *a(de + (vers - de) * k / 20))
+            ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 360, 1, *a(vers)); ensemble(MotionEvent.ACTION_UP, d, d + 370, 0, a(vers)[0])
+        }
+        val penche = angle()
+        repeat(4) { pincer(400f, 100f) }
+        val petit = t.vue()[2]
+        pincer(80f, 300f)
+        verifier("page toute petite : deux doigts rapprochés l'agrandissent (×%.1f)".format(t.vue()[2] / petit), t.vue()[2] / petit > 1.8f)
+        verifier("zoomer ne tourne pas la page (%.2f°)".format(angle() - penche), abs(angle() - penche) < 0.5f)
+        // la page suit les doigts sans attendre ni sauter
+        d += 5000
+        val debut = angle(); var vuAvant = debut; var saut = 0f; var part = -1f
+        ensemble(MotionEvent.ACTION_DOWN, d, d, 0, tour(0f)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 20, 1, *tour(0f))
+        for (k in 1..60) {
+            ensemble(MotionEvent.ACTION_MOVE, d, d + 20 + k * 16L, 0, *tour(-k * PI.toFloat() / 180))
+            saut = maxOf(saut, abs(angle() - vuAvant)); if (part < 0 && angle() != debut) part = k.toFloat(); vuAvant = angle()
+        }
+        ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 1000, 1, *tour(-PI.toFloat() / 3)); ensemble(MotionEvent.ACTION_UP, d, d + 1010, 0, tour(-PI.toFloat() / 3)[0])
+        verifier("la page tourne dès %.0f°, sans saut (%.1f°)".format(part, saut), part in 1f..7f && saut < 1.6f)
         e.ajuster++
     }
 

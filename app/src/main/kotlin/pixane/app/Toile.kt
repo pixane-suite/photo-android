@@ -1,5 +1,6 @@
 package pixane.app
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -56,9 +57,12 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         set(v) { field = v; val r = v * PI.toFloat() / 180; ca = cos(r); sa = sin(r) }
     private var ca = 1f
     private var sa = 0f
-    private var angleVoulu = 0f // avant d'être attiré par l'horizontale et la verticale
     private var direction = 0f // des deux doigts
     private var tourne = 0f // depuis le début du geste
+    private var enTour = false // le geste tourne la page, jusqu'à ce que les doigts se lèvent
+    private var ecartDepart = 0f
+    private var refuse = false // la main vient d'être reconnue : ces contacts ne déplacent plus rien
+    private var redresse: ValueAnimator? = null
     private var dernierStylet = 0L
     private var styletProche = false // au-dessus de l'écran, sans le toucher
     private val paumes = HashSet<Int>() // ces pointeurs sont la main posée : ignorés jusqu'à ce qu'elle se lève
@@ -336,7 +340,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             if (!permise(ev)) return false
             if (gestePave(ev) || e.espace || ev.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { commencerDeplacement(ev, -1); return true }
         }
-        if (action == MotionEvent.ACTION_DOWN) paumes.clear()
+        if (action == MotionEvent.ACTION_DOWN) { paumes.clear(); refuse = false; redresse?.end() }
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) { heures[ev.getPointerId(i)] = ev.eventTime; if (paume(ev, i)) paumes.add(ev.getPointerId(i)) }
         noterTouches(ev, action, i)
         if (action == MotionEvent.ACTION_DOWN) prendreClavier()
@@ -380,11 +384,12 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     suivre(ev.getX(k), ev.getY(k), ev.getPressure(k), ev.getToolType(k))
                     invalidate()
                 } else if (deplace) deplacer(ev)
+                else if (actif < 0 && ecartes(ev)) { commencerDeplacement(ev, -1); entame = true }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (actif >= 0 && ev.getPointerId(i) == actif) lacher(ev.flags and MotionEvent.FLAG_CANCELED == 0)
                 else if (deplace) { if (ev.flags and MotionEvent.FLAG_CANCELED != 0) mainPosee(ev.eventTime, true) // Android a reconnu la paume
-                    else if (action == MotionEvent.ACTION_UP || !assez(ev, i)) deplace = false else commencerDeplacement(ev, i) }
+                    else if (action == MotionEvent.ACTION_UP || !assez(ev, i)) { deplace = false; redresser() } else commencerDeplacement(ev, i) }
                 paumes.remove(ev.getPointerId(i))
             }
             MotionEvent.ACTION_CANCEL -> { if (actif >= 0) lacher(false); mainPosee(ev.eventTime, true) }
@@ -410,7 +415,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
      * 1,7 cm : les points de contact d'une main posée arrivent l'un après l'autre et se touchent presque.
      */
     private fun assez(ev: MotionEvent, sans: Int): Boolean {
-        fun bons() = (0 until ev.pointerCount).filter { it != sans && ev.getPointerId(it) !in paumes && !stylet(ev.getToolType(it)) }
+        fun bons() = bons(ev, sans)
         if (e.onglet == Onglet.DESSIN && !deplaceur() && !souris(ev, 0) && reglages[Reglages.Entree.IMAGE]) return false
         if (unDoigt(ev)) return bons().isNotEmpty()
         if (deplace && sans >= 0) return bons().size >= 2 // un troisième doigt se lève
@@ -420,11 +425,37 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         return b.size in 2..3 && hypot(ev.getX(b[0]) - ev.getX(b[1]), ev.getY(b[0]) - ev.getY(b[1])) > 110 * dp
     }
 
+    private fun bons(ev: MotionEvent, sans: Int) = (0 until ev.pointerCount).filter { it != sans && ev.getPointerId(it) !in paumes && !stylet(ev.getToolType(it)) }
+
+    /** Pour agrandir, on pose deux doigts rapprochés puis on les écarte ; les contacts d'une main posée, eux, ne s'écartent pas. */
+    private fun ecartes(ev: MotionEvent): Boolean {
+        if (refuse || styletProche || ev.eventTime - dernierStylet < 500 || souris(ev, 0)) return false
+        if (e.onglet == Onglet.DESSIN && !deplaceur() && reglages[Reglages.Entree.IMAGE]) return false
+        val b = bons(ev, -1).map { ev.getPointerId(it) }
+        if (b.size != 2 || abs((heures[b[0]] ?: 0L) - (heures[b[1]] ?: 0L)) > 300) return false
+        val p = touches[b[0]] ?: return false; val q = touches[b[1]] ?: return false
+        val i = ev.findPointerIndex(b[0]); val j = ev.findPointerIndex(b[1])
+        val avant = hypot(p[0] - q[0], p[1] - q[1])
+        return avant > 40 * dp && hypot(ev.getX(i) - ev.getX(j), ev.getY(i) - ev.getY(j)) - avant > 28 * dp
+    }
+
+    /** Page presque droite quand les doigts se lèvent : elle finit de se redresser toute seule, en douceur. */
+    private fun redresser() {
+        val droit = 90 * round(angle / 90)
+        if (angle == droit || abs(angle - droit) > 4) return
+        val x = fx; val y = fy
+        redresse = ValueAnimator.ofFloat(angle, droit).apply {
+            duration = 140
+            addUpdateListener { zoomer(x, y, x, y, 1f, it.animatedValue as Float) }
+            start()
+        }
+    }
+
     /** Ce déplacement venait de la main, pas d'un geste voulu : l'image revient où elle était. */
     private fun mainPosee(quand: Long, sur: Boolean = false) {
         val v = vueAvant
         if (deplace && v != null && (sur || quand - deplaceDepuis < 1500)) { dx = v[0]; dy = v[1]; zoom = v[2]; angle = v[3]; invalidate() }
-        deplace = false
+        deplace = false; refuse = true
     }
 
     /** Suit les doigts pour reconnaître un toucher bref à deux ou trois ; jamais la paume à côté d'un stylet. */
@@ -463,12 +494,12 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     private fun commencerDeplacement(ev: MotionEvent, sans: Int) {
         if (!deplace) { vueAvant = floatArrayOf(dx, dy, zoom, angle); deplaceDepuis = ev.eventTime; entame = unDoigt(ev) }
-        deplace = true; tourne = 0f; angleVoulu = angle; centre(ev, sans)
+        deplace = true; tourne = 0f; enTour = false; centre(ev, sans); ecartDepart = ecart
     }
 
     private fun zoomer(x: Float, y: Float, ax: Float, ay: Float, facteur: Float, nouvelAngle: Float = angle) {
         val p = versPhoto(ax, ay)
-        val z = (zoom * facteur).coerceIn(min(mini, 1f) * 0.5f, 24f)
+        val z = (zoom * facteur).coerceIn(min(mini * 0.5f, 12f), 24f) // jamais plus petit que la moitié de la page entière
         zoom = z
         angle = nouvelAngle
         dx = x - (p[0] * ca - p[1] * sa) * z
@@ -492,13 +523,11 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         if (an == nb && nb >= 2 && e.onglet == Onglet.DESSIN && !reglages[Reglages.Entree.PAGE]) {
             var d = direction - ad
             d -= 360 * round(d / 360)
-            val avant = abs(tourne) > 10 // zoomer ne doit pas faire tourner un peu la page
             tourne += d
-            if (avant) {
-                angleVoulu += d
-                val droit = 90 * round(angleVoulu / 90)
-                a = if (abs(angleVoulu - droit) < 5) droit else angleVoulu
-            }
+            // zoomer ne doit pas faire tourner un peu la page : les doigts doivent tourner nettement plus qu'ils ne s'écartent
+            val arc = abs(tourne) * PI.toFloat() / 180 * ecart / 2
+            if (enTour) a = angle + d
+            else enTour = abs(tourne) > 10 || (abs(tourne) > 2 && arc > 6 * dp && arc > 1.5f * abs(ecart - ecartDepart) / 2)
         }
         if (an == nb) zoomer(fx, fy, ax, ay, if (nb > 1 && ae > 10 * dp && ecart > 10 * dp) ecart / ae else 1f, a)
     }
