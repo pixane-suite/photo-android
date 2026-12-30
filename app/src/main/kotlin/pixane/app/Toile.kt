@@ -68,6 +68,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     private val paumes = HashSet<Int>() // ces pointeurs sont la main posée : ignorés jusqu'à ce qu'elle se lève
     private var vueAvant: FloatArray? = null // avant le déplacement en cours
     private var deplaceDepuis = 0L
+    private var voulu = false // la page a nettement tourné ou changé de taille : un vrai geste, jamais annulé par la main qui se pose
+    private var entiere: List<Float>? = null // la vue de la page entière, tant que personne n'y a touché
     private val heures = HashMap<Int, Long>() // quand chaque doigt s'est posé
     private var entame = false // les deux doigts ont assez bougé pour que ce soit voulu
     private val touches = HashMap<Int, FloatArray>() // où chaque doigt s'est posé
@@ -153,6 +155,17 @@ class Toile(c: Context, private val e: Etat) : View(c) {
         zoom = mini
         dx = (width - b.width * zoom) / 2
         dy = (height - b.height * zoom) / 2
+        entiere = vue()
+    }
+
+    /** L'écran a changé de taille (barres d'Android, clavier, tablette tournée) : la page garde sa place, sa taille et son angle. */
+    private fun suivreTaille(l: Int, h: Int) {
+        val b = e.photo ?: return
+        if (l == 0 || h == 0 || entiere == vue()) return toute()
+        val marge = if (e.plein) 0f else 24 * dp
+        mini = min((width - 2 * marge) / b.width, (height - 2 * marge) / b.height)
+        dx += (width - l) / 2f; dy += (height - h) / 2f
+        retenir()
     }
 
     /** La photo ne peut pas sortir entièrement de l'écran. */
@@ -168,7 +181,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
 
     override fun onDraw(c: Canvas) {
         val b = e.photo ?: return
-        if (ajusteVu != e.ajuster || lv != width || hv != height) { ajusteVu = e.ajuster; lv = width; hv = height; toute() }
+        if (ajusteVu != e.ajuster) toute() else if (lv != width || hv != height) suivreTaille(lv, hv)
+        ajusteVu = e.ajuster; lv = width; hv = height
         val v = if (voirAvant) e.origine ?: b else e.apercu ?: b
         lisse.isFilterBitmap = zoom < 4 // très près : voir les vrais points
         val pres = zoom > 1.2f // agrandi : les carreaux du dessin se raccordent sans couture
@@ -396,7 +410,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             MotionEvent.ACTION_CANCEL -> { if (actif >= 0) lacher(false); mainPosee(ev.eventTime, true) }
         }
         if (action == MotionEvent.ACTION_UP && toucheBonne && toucheNombre in 2..3 && ev.eventTime - toucheDebut < 300 && reglages[Reglages.Entree.GESTES]) {
-            if (toucheNombre == 2) e.annuler() else e.retablir()
+            if (toucheNombre == 2) e.annulerDuBout() else e.retablirDuBout()
         }
         return true
     }
@@ -455,7 +469,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     /** Ce déplacement venait de la main, pas d'un geste voulu : l'image revient où elle était. */
     private fun mainPosee(quand: Long, sur: Boolean = false) {
         val v = vueAvant
-        if (deplace && v != null && (sur || quand - deplaceDepuis < 1500)) { dx = v[0]; dy = v[1]; zoom = v[2]; angle = v[3]; invalidate() }
+        if (deplace && v != null && !voulu && (sur || quand - deplaceDepuis < 1500)) { dx = v[0]; dy = v[1]; zoom = v[2]; angle = v[3]; invalidate() }
         deplace = false; refuse = true
     }
 
@@ -469,7 +483,9 @@ class Toile(c: Context, private val e: Etat) : View(c) {
                     toucheDebut = ev.eventTime
                     toucheBonne = !souris(ev, 0) && !stylet(ev.getToolType(0)) && (dernierStylet == 0L || ev.eventTime - dernierStylet > 600)
                 }
-                if (ev.getPointerId(i) in paumes) toucheBonne = false
+                // des bouts de doigts : petits, posés ensemble, ni collés ni loin l'un de l'autre, et pas de stylet dans les parages
+                if (ev.getPointerId(i) in paumes || ev.getTouchMajor(i) > 95 * dp || ev.eventTime - toucheDebut > 120 || (dernierStylet != 0L && ev.eventTime - dernierStylet < 2000)) toucheBonne = false
+                if (touches.values.any { hypot(ev.getX(i) - it[0], ev.getY(i) - it[1]) !in 45 * dp..420 * dp }) toucheBonne = false
                 touches[ev.getPointerId(i)] = floatArrayOf(ev.getX(i), ev.getY(i))
                 toucheNombre = ev.pointerCount
             }
@@ -494,7 +510,8 @@ class Toile(c: Context, private val e: Etat) : View(c) {
     }
 
     private fun commencerDeplacement(ev: MotionEvent, sans: Int) {
-        if (!deplace) { vueAvant = floatArrayOf(dx, dy, zoom, angle); deplaceDepuis = ev.eventTime; entame = unDoigt(ev) }
+        // après un vrai geste, d'autres contacts (la main qui se pose) : seul ce qu'ils bougent, eux, pourra être annulé
+        if (!deplace || (sans < 0 && voulu)) { vueAvant = floatArrayOf(dx, dy, zoom, angle); deplaceDepuis = ev.eventTime; entame = unDoigt(ev); voulu = false }
         deplace = true; tourne = 0f; enTour = false; centre(ev, sans); ecartDepart = ecart
     }
 
@@ -527,10 +544,11 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             tourne += d
             // zoomer ne doit pas faire tourner un peu la page : les doigts doivent tourner nettement plus qu'ils ne s'écartent
             val arc = abs(tourne) * PI.toFloat() / 180 * ecart / 2
+            if (!enTour) enTour = abs(tourne) > 10 || (abs(tourne) > 2 && arc > 6 * dp && arc > 1.5f * abs(ecart - ecartDepart) / 2)
             if (enTour) a = angle + d
-            else enTour = abs(tourne) > 10 || (abs(tourne) > 2 && arc > 6 * dp && arc > 1.5f * abs(ecart - ecartDepart) / 2)
         }
         if (an == nb) zoomer(fx, fy, ax, ay, if (nb > 1 && ae > 10 * dp && ecart > 10 * dp) ecart / ae else 1f, a)
+        vueAvant?.let { if ((enTour && abs(tourne) > 8) || zoom / it[2] !in 0.87f..1.15f) voulu = true }
     }
 
     override fun onGenericMotionEvent(ev: MotionEvent): Boolean {

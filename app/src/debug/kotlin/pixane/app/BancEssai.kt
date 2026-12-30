@@ -151,6 +151,21 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         noter("  raccord : %.1f ms par image".format((SystemClock.elapsedRealtimeNanos() - t0) / 20e6))
     }
 
+    /** Page tournée par le bouton, puis la main posée un instant : la rotation reste. */
+    private suspend fun rotationGardee() {
+        val l = e.photo!!.width; val h = e.photo!!.height
+        mesurer("Tourner la page") { e.tourner(90f) }
+        val (x, y) = t.versEcran(0.5f, 0.5f).let { it[0] to it[1] }
+        val p = arrayOf(Triple(MotionEvent.TOOL_TYPE_FINGER, x, y), Triple(MotionEvent.TOOL_TYPE_FINGER, x + 150 * c.resources.displayMetrics.density, y))
+        val d = SystemClock.uptimeMillis() + 60000
+        ensemble(MotionEvent.ACTION_DOWN, d, d, 0, p[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 15, 1, *p)
+        ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 90, 1, *p); ensemble(MotionEvent.ACTION_UP, d, d + 100, 0, p[0])
+        delay(400)
+        verifier("page tournée par le bouton, puis la main : rotation gardée", e.photo!!.width == h && e.photo!!.height == l)
+        e.annuler(); delay(400)
+        verifier("le bouton Annuler défait toujours la rotation", e.photo!!.width == l)
+    }
+
     /** La main posée ne déplace pas la page ; deux doigts, si. Heures données aux gestes : pas besoin d'attendre. */
     private fun paume() {
         val doigt = MotionEvent.TOOL_TYPE_FINGER; val stylet = MotionEvent.TOOL_TYPE_STYLUS
@@ -205,6 +220,55 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         ensemble(MotionEvent.ACTION_UP, d, d + 530, 0, tour(PI.toFloat() / 6)[0])
         verifier("deux doigts tournent la page (%.0f°)".format(angle() - avantTour), angle() - avantTour in 15f..32f)
         verifier("dessin intact", copie().sameAs(image))
+        // après une rotation voulue, la main ou la pointe qui se pose ne la défait pas
+        fun main(k: Int) = arrayOf(Triple(doigt, x + 40 + 30 * k, y + 250), Triple(doigt, x + 340 + 30 * k, y + 250))
+        fun tourner(vers: Float) { // les doigts restent posés
+            d += 5000
+            ensemble(MotionEvent.ACTION_DOWN, d, d, 0, tour(0f)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 20, 1, *tour(0f))
+            for (k in 1..30) ensemble(MotionEvent.ACTION_MOVE, d, d + 20 + k * 16L, 0, *tour(vers * k / 30))
+        }
+        val r = PI.toFloat() / 6
+        for ((n, quoi) in listOf("la pointe arrive", "Android annonce la main", "la main se pose et bouge").withIndex()) {
+            val a0 = angle()
+            tourner(-r)
+            val tournee = t.vue()
+            when (n) {
+                0 -> { ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 540, 2, *tour(-r), Triple(stylet, x, y)); ensemble(MotionEvent.ACTION_CANCEL, d, d + 560, 0, *tour(-r), Triple(stylet, x, y)) }
+                1 -> ensemble(MotionEvent.ACTION_CANCEL, d, d + 540, 0, *tour(-r))
+                else -> {
+                    ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 1000, 2, *tour(-r), main(0)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 1020, 3, *tour(-r), *main(0))
+                    for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + 1020 + 20L * k, 0, *tour(-r), *main(k))
+                    ensemble(MotionEvent.ACTION_CANCEL, d, d + 1200, 0, *tour(-r), *main(5))
+                }
+            }
+            verifier("rotation gardée quand $quoi (%.0f°)".format(angle() - a0), abs(angle() - a0) > 15 && t.vue().zip(tournee).all { (p, q) -> abs(p - q) < 0.5f })
+        }
+        tourner(-r); ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 520, 1, *tour(-r)); ensemble(MotionEvent.ACTION_UP, d, d + 530, 0, tour(-r)[0])
+        val posee = t.vue() // doigts levés, puis la main : la page revient comme après la rotation, pas avant
+        d += 5000
+        ensemble(MotionEvent.ACTION_DOWN, d, d, 0, main(0)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 20, 1, *main(0))
+        for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + 20 + 20L * k, 0, *main(k))
+        val glissee = t.vue() != posee
+        ensemble(MotionEvent.ACTION_CANCEL, d, d + 200, 0, *main(5))
+        verifier("rotation finie, puis la main : rotation gardée", glissee && t.vue() == posee)
+        // la main qui se pose et se relève vite n'annule pas la rotation de toute la page ; deux doigts annulent toujours un trait
+        fun toucher(ecart: Float) { // deux contacts brefs
+            d += 5000
+            val p = arrayOf(Triple(doigt, x, y), Triple(doigt, x + ecart * c.resources.displayMetrics.density, y))
+            ensemble(MotionEvent.ACTION_DOWN, d, d, 0, p[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 15, 1, *p)
+            ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 90, 1, *p); ensemble(MotionEvent.ACTION_UP, d, d + 100, 0, p[0])
+        }
+        val nette = copie()
+        d += 5000; ensemble(MotionEvent.ACTION_DOWN, d, d, 0, Triple(stylet, x, y)); for (k in 1..5) ensemble(MotionEvent.ACTION_MOVE, d, d + 10L * k, 0, Triple(stylet, x + 30 * k, y)); ensemble(MotionEvent.ACTION_UP, d, d + 60, 0, Triple(stylet, x + 150, y))
+        val tracee = !copie().sameAs(nette)
+        toucher(25f); verifier("deux contacts collés : rien n'est annulé", tracee && !copie().sameAs(nette))
+        toucher(150f); verifier("toucher à deux doigts : le trait est annulé", copie().sameAs(nette))
+        // l'écran change de taille (une barre d'Android qui apparaît) : la page garde son angle et sa taille
+        val haut = t.top; val bas = t.bottom; val feuille = Bitmap.createBitmap(t.width, t.height, Bitmap.Config.ARGB_8888)
+        t.layout(t.left, haut, t.right, bas - 90); t.draw(android.graphics.Canvas(feuille))
+        val petite = t.vue()
+        t.layout(t.left, haut, t.right, bas); t.draw(android.graphics.Canvas(feuille))
+        verifier("écran plus petit d'une barre : angle et taille gardés", petite[3] == posee[3] && petite[2] == posee[2] && t.vue().zip(posee).all { (p, q) -> abs(p - q) < 1f })
         // agrandir une page toute petite : deux doigts rapprochés qui s'écartent, comme sur la vraie tablette
         fun pincer(de: Float, vers: Float) {
             val dp = c.resources.displayMetrics.density
@@ -226,7 +290,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         ensemble(MotionEvent.ACTION_DOWN, d, d, 0, tour(0f)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, d, d + 20, 1, *tour(0f))
         for (k in 1..60) {
             ensemble(MotionEvent.ACTION_MOVE, d, d + 20 + k * 16L, 0, *tour(-k * PI.toFloat() / 180))
-            saut = maxOf(saut, abs(angle() - vuAvant)); if (part < 0 && angle() != debut) part = k.toFloat(); vuAvant = angle()
+            saut = maxOf(saut, abs(angle() - vuAvant)); if (part < 0 && abs(angle() - debut) > 0.2f) part = k.toFloat(); vuAvant = angle()
         }
         ensemble(MotionEvent.ACTION_POINTER_UP, d, d + 1000, 1, *tour(-PI.toFloat() / 3)); ensemble(MotionEvent.ACTION_UP, d, d + 1010, 0, tour(-PI.toFloat() / 3)[0])
         verifier("la page tourne dès %.0f°, sans saut (%.1f°)".format(part, saut), part in 1f..7f && saut < 1.6f)
@@ -421,7 +485,7 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         val fichier = File(c.cacheDir, "banc.jpg")
         c.assets.open("banc.jpg").use { i -> fichier.outputStream().use { i.copyTo(it) } }
         mesurer("Ouvrir") { e.ouvrir(Uri.fromFile(fichier)) }
-        if (court) { calquesEtMain(stylet); noter(if (erreurs == 0) "FINI : 0 erreur" else "FINI : $erreurs ERREUR(S)"); return }
+        if (court) { rotationGardee(); calquesEtMain(stylet); noter(if (erreurs == 0) "FINI : 0 erreur" else "FINI : $erreurs ERREUR(S)"); return }
         photo(stylet)
         mesurer("Rouvrir la photo") { e.ouvrir(Uri.fromFile(fichier)) }
         if (tout) {

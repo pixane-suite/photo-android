@@ -648,6 +648,10 @@ class Etat(private val c: Context) {
     }
     fun retablir() { if (!enAttente) deplacer(apres, avant) }
 
+    /** Par un toucher à plusieurs doigts : jamais un changement de toute la page (rotation, recadrage…), une main posée peut y ressembler. */
+    fun annulerDuBout() { if (enAttente || avant.lastOrNull()?.change == true) return; annuler() }
+    fun retablirDuBout() { if (apres.lastOrNull()?.change != true) retablir() }
+
     // ---------- remplir, formes, sélection
 
     fun remplirIci(x: Int, y: Int) {

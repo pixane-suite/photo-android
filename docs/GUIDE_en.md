@@ -87,7 +87,7 @@ Another tablet will be faster or slower.
 | Gesture | Effect |
 |---|---|
 | Two fingers apart | move, zoom; when drawing, turn the page |
-| Short two-finger tap | undo |
+| Short two-finger tap | undo (except a change to the whole page, such as a rotation: Undo button) |
 | Short three-finger tap | redo |
 | One finger, when drawing | draws until a pen has been used; after that, nothing: a resting hand must not move the image (**Hand** tool: one finger is enough) |
 

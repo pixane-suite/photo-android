@@ -197,7 +197,7 @@ Une autre tablette ira plus vite ou plus lentement.
 | Geste | Effet |
 |---|---|
 | Deux doigts écartés | déplacer, zoomer ; en dessin, tourner la page |
-| Toucher bref à deux doigts | annuler |
+| Toucher bref à deux doigts | annuler (sauf un changement de toute la page, comme une rotation : bouton Annuler) |
 | Toucher bref à trois doigts | rétablir |
 | Un doigt, dans le dessin | dessine tant qu'aucun stylet n'a servi ; ensuite, plus rien : la main posée ne doit pas bouger l'image (outil **Main** : un doigt suffit) |
 
