@@ -164,6 +164,27 @@ private class Banc(val c: Context, val e: Etat, val t: Toile, val dire: (String)
         verifier("page tournée par le bouton, puis la main : rotation gardée", e.photo!!.width == h && e.photo!!.height == l)
         e.annuler(); delay(400)
         verifier("le bouton Annuler défait toujours la rotation", e.photo!!.width == l)
+        e.onglet = Onglet.DESSIN; e.outil = Outil.DESSIN; delay(100)
+        // page redressée une fois, puis tournée : la touche suivante (main ou pointe) ne rejoue pas l'ancien redressement
+        val deg = PI.toFloat() / 180
+        fun pose(a: Float) = arrayOf(-1, 1).map { k -> Triple(MotionEvent.TOOL_TYPE_FINGER, x + k * 300 * cos(a), y + k * 300 * sin(a)) }.toTypedArray()
+        suspend fun tourner(de: Float, vers: Float) {
+            val q = SystemClock.uptimeMillis() + 120000
+            ensemble(MotionEvent.ACTION_DOWN, q, q, 0, pose(de)[0]); ensemble(MotionEvent.ACTION_POINTER_DOWN, q, q + 20, 1, *pose(de))
+            for (k in 1..30) ensemble(MotionEvent.ACTION_MOVE, q, q + 20 + k * 16L, 0, *pose(de + (vers - de) * k / 30))
+            ensemble(MotionEvent.ACTION_POINTER_UP, q, q + 520, 1, *pose(vers)); ensemble(MotionEvent.ACTION_UP, q, q + 530, 0, pose(vers)[0])
+            delay(400)
+        }
+        fun droite() = abs(t.vue()[3] - 90 * kotlin.math.round(t.vue()[3] / 90))
+        tourner(0f, 20 * deg)
+        verifier("deux doigts tournent la page (%.0f°)".format(droite()), droite() > 10)
+        tourner(0f, -droite() * deg)
+        verifier("page presque droite : elle se redresse (%.1f°)".format(droite()), droite() < 0.01f)
+        tourner(0f, 30 * deg)
+        val libre = t.vue()
+        val u = SystemClock.uptimeMillis() + 180000
+        ensemble(MotionEvent.ACTION_DOWN, u, u, 0, Triple(MotionEvent.TOOL_TYPE_STYLUS, x, y)); ensemble(MotionEvent.ACTION_CANCEL, u, u + 10, 0, Triple(MotionEvent.TOOL_TYPE_STYLUS, x, y))
+        verifier("redressée, tournée, puis la pointe : rotation gardée (%.0f° puis %.0f°)".format(libre[3], t.vue()[3]), droite() > 15 && t.vue() == libre)
     }
 
     /** La main posée ne déplace pas la page ; deux doigts, si. Heures données aux gestes : pas besoin d'attendre. */

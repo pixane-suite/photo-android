@@ -355,7 +355,7 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             if (!permise(ev)) return false
             if (gestePave(ev) || e.espace || ev.buttonState and MotionEvent.BUTTON_TERTIARY != 0) { commencerDeplacement(ev, -1); return true }
         }
-        if (action == MotionEvent.ACTION_DOWN) { paumes.clear(); refuse = false; redresse?.end() }
+        if (action == MotionEvent.ACTION_DOWN) { paumes.clear(); refuse = false; finirRedresser() }
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) { heures[ev.getPointerId(i)] = ev.eventTime; if (paume(ev, i)) paumes.add(ev.getPointerId(i)) }
         noterTouches(ev, action, i)
         if (action == MotionEvent.ACTION_DOWN) prendreClavier()
@@ -465,6 +465,9 @@ class Toile(c: Context, private val e: Etat) : View(c) {
             start()
         }
     }
+
+    /** Une touche finit le redressement en cours. Jamais end() sur une animation déjà finie : Android la rejoue, et la page tournée depuis revenait droite. */
+    private fun finirRedresser() { redresse?.let { if (it.isRunning) it.end() }; redresse = null }
 
     /** Ce déplacement venait de la main, pas d'un geste voulu : l'image revient où elle était. */
     private fun mainPosee(quand: Long, sur: Boolean = false) {
